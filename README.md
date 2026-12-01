@@ -1,0 +1,60 @@
+# us-trading-bot
+
+Portefeuille multi-ETF (SPY, QQQ, IWM, DIA) en retour à la moyenne RSI(2) avec filtre SMA200,
+cash inutilisé placé sur BIL. Backtest + robot d'exécution Alpaca (paper par défaut).
+
+## Installation
+
+```bash
+python -m venv venv
+source venv/bin/activate        # Windows : venv\Scripts\activate
+pip install -r requirements.txt
+```
+
+## Backtest
+
+```bash
+python backtest.py
+```
+
+Affiche les métriques (période complète, In-Sample, Out-of-Sample) face à SPY Buy & Hold
+et enregistre `backtest_results.png`.
+
+## Autres backtests
+
+```bash
+python backtest_momentum.py --sensitivity   # Dual Momentum sectoriel mensuel (9 secteurs + GLD, IEF, SHY)
+python backtest_soxl.py                     # SOXL : achat des creux locaux / short des sommets locaux (écarté)
+python backtest_soxl_voltrend.py            # SOXL piloté par la tendance de SOXX + ciblage de volatilité (écarté)
+python backtest_leverage.py --sensitivity   # Tendance à levier SSO/QLD + Dual Momentum avec marge 1,5x
+# Momentum sur actions du S&P 500 (écarté). Le CSV vient de github.com/fja05680/sp500 :
+python backtest_stocks.py "S&P 500 Historical Components & Changes (Updated).csv" sp500_prices.pkl --sensitivity
+```
+
+Le robot `bot.py` n'exécute que la stratégie RSI(2) d'origine ; il n'est branché sur aucune de ces autres stratégies.
+
+## Robot : stratégie « base » (paper trading par défaut)
+
+`bot_base.py` exécute 50 % Dual Momentum sectoriel (marge 1,5x) + 50 % tendance à levier SSO/QLD.
+Il ne traite qu'en fin de mois, ou en fin de semaine si la tendance change ; les autres jours il ne fait rien.
+
+1. Copie `.env.example` en `.env` et mets-y tes clés **Paper** Alpaca.
+2. Vérifie sans rien envoyer : `python bot_base.py --dry-run --force` (pendant l'ouverture de Wall Street).
+3. Premier lancement, entrée en position : `python bot_base.py --force`.
+4. Ensuite, une exécution par jour de bourse : `python bot_base.py` (ou le workflow GitHub Actions).
+
+Sous 2 000 $ de capital, Alpaca n'accorde pas de marge : le robot passe alors le Dual Momentum à 1,0x.
+Pour désactiver la marge volontairement, mets `DM_LEVERAGE = 1.0` dans `base_strategy.py`.
+L'ancien `bot.py` (stratégie RSI(2), écartée) n'est plus utilisé.
+
+## Automatisation (GitHub Actions, dépôt privé)
+
+Ajoute les secrets `ALPACA_API_KEY`, `ALPACA_SECRET_KEY`, `PAPER_TRADING` (`true`) et
+`DISCORD_WEBHOOK_URL` dans Settings → Secrets and variables → Actions.
+Le workflow se déclenche à 15h20 New York chaque jour de bourse et le script attend 15h50 pour exécuter.
+
+## Règles de l'ancienne stratégie RSI(2)
+
+- Entrée : clôture > SMA200 et RSI(2) < 10
+- Sortie : clôture > SMA5 ou clôture < SMA200
+- 4 slots de 25 %, 2 % de cash tampon, le reste en BIL

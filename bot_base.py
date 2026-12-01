@@ -1,0 +1,172 @@
+"""Robot Alpaca pour la stratégie « base » (Dual Momentum 1,5x + tendance SSO/QLD). Paper par défaut.
+
+Usage :
+    python bot_base.py --dry-run          # affiche signaux, cibles et ordres prévus ; n'envoie RIEN
+    python bot_base.py --force            # premier lancement : entre en position tout de suite
+    python bot_base.py                    # exécution du jour (ne traite qu'en fin de semaine / fin de mois)
+    python bot_base.py --check-window     # mode cron : attend 15h50 New York puis exécute
+
+Clés lues dans .env (ALPACA_API_KEY, ALPACA_SECRET_KEY). PAPER_TRADING=false passe en argent réel.
+"""
+import logging
+import os
+import sys
+import time
+from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
+
+import pandas as pd
+import requests
+from dotenv import load_dotenv
+
+from alpaca.data.enums import Adjustment, DataFeed
+from alpaca.data.historical import StockHistoricalDataClient
+from alpaca.data.requests import StockBarsRequest, StockLatestTradeRequest
+from alpaca.data.timeframe import TimeFrame
+from alpaca.trading.client import TradingClient
+from alpaca.trading.enums import OrderSide, OrderStatus, TimeInForce
+from alpaca.trading.requests import GetCalendarRequest, MarketOrderRequest
+
+import base_strategy as bs
+
+NY = ZoneInfo("America/New_York")
+EXEC_HOUR, EXEC_MINUTE = 15, 50
+FINAL = {OrderStatus.FILLED, OrderStatus.CANCELED, OrderStatus.REJECTED, OrderStatus.EXPIRED}
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(levelname)s | %(message)s",
+                    handlers=[logging.FileHandler("trading_bot.log"), logging.StreamHandler()])
+log = logging.getLogger("BaseBot")
+
+
+def notify(message: str):
+    webhook = os.getenv("DISCORD_WEBHOOK_URL", "").strip()
+    if not webhook:
+        return
+    try:
+        requests.post(webhook, json={"content": message}, timeout=10)
+    except Exception as e:
+        log.warning(f"Alerte Discord non envoyée : {e}")
+
+
+def wait_for_fill(tc: TradingClient, order_id, timeout: int = 45):
+    start = time.time()
+    order = tc.get_order_by_id(order_id)
+    while order.status not in FINAL and time.time() - start < timeout:
+        time.sleep(1.5)
+        order = tc.get_order_by_id(order_id)
+    if order.status != OrderStatus.FILLED:
+        log.warning(f"Ordre {order.symbol} non exécuté (statut {order.status})")
+    return order
+
+
+def fetch_closes(dc: StockHistoricalDataClient) -> pd.DataFrame:
+    """Clôtures ajustées (~18 mois) + dernier prix en direct comme clôture du jour."""
+    now = datetime.now(timezone.utc)
+    bars = dc.get_stock_bars(StockBarsRequest(
+        symbol_or_symbols=bs.SIGNAL_TICKERS, timeframe=TimeFrame.Day, start=now - timedelta(days=560),
+        end=now.replace(hour=0, minute=0, second=0, microsecond=0), adjustment=Adjustment.ALL, feed=DataFeed.IEX)).df
+    closes = bars["close"].unstack(level=0)
+    closes.index = pd.DatetimeIndex(closes.index).tz_convert(NY).normalize().tz_localize(None)
+    latest = dc.get_stock_latest_trade(StockLatestTradeRequest(symbol_or_symbols=bs.SIGNAL_TICKERS, feed=DataFeed.IEX))
+    today = pd.Timestamp(datetime.now(NY).date())
+    closes.loc[today] = {s: float(latest[s].price) for s in bs.SIGNAL_TICKERS}
+    return closes[bs.SIGNAL_TICKERS].sort_index().dropna()
+
+
+def period_end_flags(tc: TradingClient):
+    """Aujourd'hui est-il le dernier jour de bourse de la semaine / du mois ? (calendrier officiel Alpaca)"""
+    today = datetime.now(NY).date()
+    cal = tc.get_calendar(GetCalendarRequest(start=today, end=today + timedelta(days=10)))
+    days = [c.date for c in cal if c.date > today]
+    nxt = days[0]
+    return nxt.isocalendar()[:2] != today.isocalendar()[:2], nxt.month != today.month
+
+
+def wait_for_window() -> bool:
+    ny = datetime.now(NY)
+    if ny.hour != EXEC_HOUR:
+        log.info(f"Hors fenêtre d'exécution (NY={ny:%H:%M}). Arrêt propre.")
+        return False
+    wait_s = (ny.replace(minute=EXEC_MINUTE, second=0, microsecond=0) - ny).total_seconds()
+    if wait_s > 0:
+        log.info(f"Attente de {wait_s / 60:.0f} min jusqu'à {EXEC_HOUR}h{EXEC_MINUTE} NY...")
+        time.sleep(wait_s)
+    return True
+
+
+def run(check_window=False, dry_run=False, force=False):
+    load_dotenv()
+    key, secret = os.environ["ALPACA_API_KEY"], os.environ["ALPACA_SECRET_KEY"]
+    paper = os.getenv("PAPER_TRADING", "true").lower() != "false"
+    if check_window and not wait_for_window():
+        return
+    mode = ("PAPER" if paper else "LIVE (ARGENT RÉEL)") + (" - DRY RUN" if dry_run else "")
+    log.info(f"=== Stratégie base ({mode}) | NY {datetime.now(NY):%Y-%m-%d %H:%M} ===")
+
+    tc = TradingClient(key, secret, paper=paper)
+    dc = StockHistoricalDataClient(key, secret)
+    if not tc.get_clock().is_open:
+        log.info("Marché US fermé. Aucune action.")
+        return
+
+    account = tc.get_account()
+    equity = float(account.equity)
+    leverage = bs.DM_LEVERAGE
+    if float(account.multiplier or 1) < 2 and leverage > 1:
+        log.warning("Compte sans marge (capital < 2 000 $ ?) : Dual Momentum exécuté sans levier (1,0x).")
+        leverage = 1.0
+
+    week_end, month_end = period_end_flags(tc)
+    d = bs.decide(fetch_closes(dc), week_end, month_end, leverage, force)
+    log.info(f"Dual Momentum (signal du {d['dm_asof'].date()}) : {d['dm']}")
+    log.info(f"Tendance (signal du {d['trend_asof'].date()}) : {d['trend']}")
+    log.info(f"Cibles (% du capital) : " + ", ".join(f"{k} {v * 100:.1f}%" for k, v in d["targets"].items())
+             + f" | exposition totale {sum(d['targets'].values()) * 100:.0f}%")
+
+    positions = {p.symbol: float(p.market_value) for p in tc.get_all_positions()}
+    foreign = [s for s in positions if s not in bs.HOLDABLE]
+    if foreign:
+        log.warning(f"Positions hors stratégie laissées intactes : {foreign}")
+    positions = {s: v for s, v in positions.items() if s in bs.HOLDABLE}
+
+    if not positions and not d["rebalance"]:
+        d["rebalance"], d["reason"] = True, "premier lancement (aucune position de la stratégie)"
+    if not d["rebalance"]:
+        log.info("Ni fin de semaine avec changement de tendance, ni fin de mois : aucun ordre aujourd'hui.")
+        return
+    orders = bs.plan_orders(d["targets"], positions, equity)
+    log.info(f"Rééquilibrage ({d['reason']}) | capital ${equity:,.2f} | ordres prévus : {orders or 'aucun'}")
+    if dry_run or not orders:
+        return
+
+    done = []
+    for sym, amount in orders:  # ventes d'abord (montants négatifs), puis achats
+        if amount < 0:
+            if sym not in d["targets"]:
+                order = tc.close_position(sym)
+            else:
+                order = tc.submit_order(MarketOrderRequest(symbol=sym, notional=abs(amount), side=OrderSide.SELL, time_in_force=TimeInForce.DAY))
+        else:
+            bp = float(tc.get_account().buying_power)
+            amount = round(min(amount, bp * 0.98), 2)
+            if amount < 10:
+                log.warning(f"Pouvoir d'achat insuffisant pour {sym}.")
+                continue
+            order = tc.submit_order(MarketOrderRequest(symbol=sym, notional=amount, side=OrderSide.BUY, time_in_force=TimeInForce.DAY))
+        filled = wait_for_fill(tc, order.id)
+        done.append(f"{sym} {amount:+,.0f}$ ({filled.status.value})")
+        log.info(f"Ordre {done[-1]}")
+
+    account = tc.get_account()
+    notify(f"**Bot base ({mode}) - {datetime.now(NY):%Y-%m-%d}** | {d['reason']}\n"
+           f"Capital **${float(account.equity):,.2f}** | cash ${float(account.cash):,.2f}\n" + "\n".join(done))
+    log.info("Exécution terminée.")
+
+
+if __name__ == "__main__":
+    try:
+        run("--check-window" in sys.argv, "--dry-run" in sys.argv, "--force" in sys.argv)
+    except Exception as exc:
+        log.exception("Erreur critique")
+        notify(f"🚨 **ERREUR BOT BASE** : `{exc}`")
+        sys.exit(1)
