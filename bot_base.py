@@ -106,8 +106,10 @@ def run(check_window=False, dry_run=False, force=False):
     tc = TradingClient(key, secret, paper=paper)
     dc = StockHistoricalDataClient(key, secret)
     if not tc.get_clock().is_open:
-        log.info("Marché US fermé. Aucune action.")
-        return
+        if not dry_run:
+            log.info("Marché US fermé. Aucune action.")
+            return
+        log.info("Marché US fermé : dry-run poursuivi avec les derniers cours connus.")
 
     account = tc.get_account()
     equity = float(account.equity)
