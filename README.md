@@ -35,7 +35,7 @@ Le robot `bot.py` n'exécute que la stratégie RSI(2) d'origine ; il n'est branc
 
 ## Robot : stratégie « base » (paper trading par défaut)
 
-`bot_base.py` exécute 50 % Dual Momentum sectoriel (marge 1,5x) + 50 % tendance à levier SSO/QLD.
+`bot_base.py` exécute 50 % Dual Momentum sectoriel (sans marge) + 50 % tendance à levier SSO/QLD.
 Il ne traite qu'en fin de mois, ou en fin de semaine si la tendance change ; les autres jours il ne fait rien.
 
 1. Copie `.env.example` en `.env` et mets-y tes clés **Paper** Alpaca.
@@ -43,8 +43,8 @@ Il ne traite qu'en fin de mois, ou en fin de semaine si la tendance change ; les
 3. Premier lancement, entrée en position : `python bot_base.py --force`.
 4. Ensuite, une exécution par jour de bourse : `python bot_base.py` (ou le workflow GitHub Actions).
 
-Sous 2 000 $ de capital, Alpaca n'accorde pas de marge : le robot passe alors le Dual Momentum à 1,0x.
-Pour désactiver la marge volontairement, mets `DM_LEVERAGE = 1.0` dans `base_strategy.py`.
+La marge est désactivée (`DM_LEVERAGE = 1.0` dans `base_strategy.py`) : l'exposition totale ne dépasse jamais 100 %.
+Pour la réactiver, mets `DM_LEVERAGE = 1.5` (Alpaca exige alors au moins 2 000 $ de capital).
 L'ancien `bot.py` (stratégie RSI(2), écartée) n'est plus utilisé.
 
 ## Automatisation (GitHub Actions, dépôt privé)

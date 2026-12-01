@@ -1,4 +1,4 @@
-"""Robot Alpaca pour la stratégie « base » (Dual Momentum 1,5x + tendance SSO/QLD). Paper par défaut.
+"""Robot Alpaca pour la stratégie « base » sans marge (Dual Momentum 1,0x + tendance SSO/QLD). Paper par défaut.
 
 Usage :
     python bot_base.py --dry-run          # affiche signaux, cibles et ordres prévus ; n'envoie RIEN

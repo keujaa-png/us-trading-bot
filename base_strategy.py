@@ -1,4 +1,4 @@
-"""Stratégie « base » : 50 % Dual Momentum sectoriel (marge 1,5x) + 50 % tendance à levier SSO/QLD.
+"""Stratégie « base » sans marge : 50 % Dual Momentum sectoriel (1,0x) + 50 % tendance à levier SSO/QLD.
 
 Fonctions pures (aucun accès courtier) : à partir des clôtures journalières ajustées, elles renvoient
 les poids cibles en fraction du capital total. Utilisées par bot_base.py.
@@ -18,7 +18,7 @@ LOOKBACKS = [63, 126, 252]
 SMA_TREND = 200
 DM_SHARE = 0.5        # part du capital allouée au Dual Momentum
 TREND_SHARE = 0.5     # part du capital allouée à la tendance à levier
-DM_LEVERAGE = 1.5     # levier sur les slots offensifs du Dual Momentum (1.0 = sans marge)
+DM_LEVERAGE = 1.0     # levier sur les slots offensifs du Dual Momentum (1.0 = sans marge, 1.5 = marge)
 MIN_HISTORY = max(LOOKBACKS) + 1
 
 
