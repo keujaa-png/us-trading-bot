@@ -14,6 +14,7 @@ class FuturesTrend(QCAlgorithm):
 
     TICKERS = ["ES", "NQ", "ZN", "ZB", "ZF", "GC", "SI", "HG", "CL", "NG", "6E", "6J", "6B", "6A", "ZC", "ZS", "ZW"]
     RISK = 0.015
+    MAX_WEIGHT = 0.5
     LOOKBACKS = (63, 126, 252)
 
     def initialize(self):
@@ -36,6 +37,8 @@ class FuturesTrend(QCAlgorithm):
         self._values = {}
         self._spy_px = {}
         self._orders = 0
+        self._logged = 0
+        self._logged_orders = 0
         self.schedule.on(self.date_rules.every_day("SPY"), self.time_rules.at(10, 0), self._daily)
 
     def on_securities_changed(self, changes):
@@ -83,13 +86,18 @@ class FuturesTrend(QCAlgorithm):
             score = np.mean([closes[-1] / closes[-1 - lb] - 1 for lb in self.LOOKBACKS])
             returns = np.diff(closes[-61:]) / closes[-61:-1]
             vol = returns.std() * np.sqrt(252)
-            if vol <= 0 or score == 0:
+            # garde-fous de donnees : serie trop plate ou volatilite aberrante -> marche ignore ce mois-ci
+            if score == 0 or vol < 0.02 or np.count_nonzero(returns) < 40:
                 continue
-            targets[future.symbol] = float(np.sign(score) * self.RISK / vol)
+            targets[future.symbol] = float(np.sign(score) * min(self.RISK / vol, self.MAX_WEIGHT))
         self._targets = targets
+        if self._logged < 3:
+            self._logged += 1
+            self.debug("CIBLES " + ", ".join(f"{k.value}:{v:+.2f}" for k, v in targets.items()))
 
     def _rebalance(self):
         equity = self.portfolio.total_portfolio_value
+        notes = []
         for future in self._futures:
             mapped = future.mapped
             if mapped is None or mapped not in self.securities:
@@ -108,6 +116,10 @@ class FuturesTrend(QCAlgorithm):
                 self.market_order(mapped, qty - current)
                 self._orders += 1
             self._held[future.symbol] = mapped
+            notes.append(f"{future.symbol.value} w{weight:+.2f} px{security.price:.4f} x{multiplier:g} q{qty}")
+        if self._logged_orders < 2:
+            self._logged_orders += 1
+            self.debug("ORDRES " + " | ".join(notes))
 
     def on_end_of_algorithm(self):
         s = pd.Series(self._values).sort_index()
@@ -129,12 +141,8 @@ class FuturesTrend(QCAlgorithm):
 
         split = pd.Timestamp("2019-01-01")
         mix = 0.7 * spy + 0.3 * r
-        self.set_runtime_statistic("Tendance CAGR/Sharpe/MaxDD", stats(r))
-        self.set_runtime_statistic("Tendance 2010-18 | 2019-26", stats(r[r.index < split]) + " | " + stats(r[r.index >= split]))
-        self.set_runtime_statistic("SPY meme periode", stats(spy))
-        self.set_runtime_statistic("70% SPY + 30% tendance", stats(mix))
-        self.set_runtime_statistic("Correlation SPY / vol", f"{r.corr(spy):.2f} / {r.std() * np.sqrt(252) * 100:.1f}%")
         yearly = ((1 + r).groupby(r.index.year).prod() - 1) * 100
-        self.set_runtime_statistic("2020 / 2022 / ordres", f"{yearly.get(2020, 0):.1f}% / {yearly.get(2022, 0):.1f}% / {self._orders}")
-        self.log("RESULTAT tendance " + stats(r) + " | SPY " + stats(spy) + " | 70/30 " + stats(mix) + f" | corr {r.corr(spy):.2f}")
-        self.log("ANNEES " + ", ".join(f"{y}: {v:.1f}" for y, v in yearly.items()))
+        self.debug("RESULTAT tendance " + stats(r) + " | 2010-18 " + stats(r[r.index < split]) + " | 2019-26 " + stats(r[r.index >= split]))
+        self.debug("RESULTAT SPY " + stats(spy) + " | 70/30 " + stats(mix) + f" | corr {r.corr(spy):.2f} | vol {r.std() * np.sqrt(252) * 100:.1f}% | ordres {self._orders}")
+        self.debug("ANNEES " + ", ".join(f"{y}: {v:.1f}" for y, v in yearly.items()))
+        self.set_runtime_statistic("Tendance CAGR/Sharpe/MaxDD", stats(r))
