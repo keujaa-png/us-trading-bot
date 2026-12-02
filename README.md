@@ -29,7 +29,13 @@ python backtest_soxl_voltrend.py            # SOXL piloté par la tendance de SO
 python backtest_leverage.py --sensitivity   # Tendance à levier SSO/QLD + Dual Momentum avec marge 1,5x
 # Momentum sur actions du S&P 500 (écarté). Le CSV vient de github.com/fja05680/sp500 :
 python backtest_stocks.py "S&P 500 Historical Components & Changes (Updated).csv" sp500_prices.pkl --sensitivity
+# Trois stratégies actions sur le S&P 500 historique (toutes écartées), même CSV + cache OHLCV :
+python backtest_stock_ideas.py "S&P 500 Historical Components & Changes (Updated).csv" sp500_ohlcv.pkl
+python backtest_crash_buy.py --sensitivity  # Achat des crashs sur ETF 3x après bougie de volume (écarté)
 ```
+
+Le dossier `quantconnect/` contient les algorithmes à coller dans un projet QuantConnect
+(`qvm.py` : qualité + valorisation + momentum ; `episodic_pivot.py` : achat après un bond sur gros volume).
 
 Le robot `bot.py` n'exécute que la stratégie RSI(2) d'origine ; il n'est branché sur aucune de ces autres stratégies.
 
