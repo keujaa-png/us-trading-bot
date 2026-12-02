@@ -131,6 +131,7 @@ class EpisodicPivot(QCAlgorithm):
             return
         if event.fill_quantity > 0:
             p["live"] = True
+            p["days"] = 0
             self._trades += 1
             p["ticket"] = self.stop_market_order(s, -event.fill_quantity, round(p["stop"], 2))
         else:
@@ -141,6 +142,9 @@ class EpisodicPivot(QCAlgorithm):
         for s in list(self._pos.keys()):
             p = self._pos[s]
             if not p["live"]:
+                p["days"] += 1
+                if p["days"] > 3:
+                    del self._pos[s]
                 continue
             if not self.portfolio[s].invested:
                 del self._pos[s]
