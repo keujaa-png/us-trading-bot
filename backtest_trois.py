@@ -49,3 +49,5 @@ for _, y in dd.groupby(ep):
 print("pires jours du trio : " + ", ".join(f"{i.date()} {v:+.1%}" for i, v in trio.nsmallest(8).items()))
 print("par an :"); print((1 + pd.DataFrame({"robot": base, "zone": z, "soir": n, "trio": trio, "SPY": spy})).groupby(idx.year).prod().sub(1).map(lambda v: f"{v:+.1%}").to_string())
 print(f"jours ou aucune des trois ne prend de risque actions : tendance coupee et zone a plat et pas de nuit = {((~(c.SPY > c.SPY.rolling(200).mean()).reindex(idx)) & (z == 0) & (n == 0)).mean():.0%}")
+import base64, gzip
+print("SERIES " + base64.b64encode(gzip.compress(pd.DataFrame({"robot": base, "zone": z / .95, "soir": n / .95, "SPY": spy}).to_csv(float_format="%.7g").encode())).decode())
