@@ -60,6 +60,13 @@ La revente est déposée chez Alpaca dès la clôture, elle part donc même si G
 Il engage 100 % du capital, emprunté pour la nuit (payant) et limité à 95 % du pouvoir d'achat. Pour le couper : `SOIR_ACTIF = False` dans `lanceur.py`.
 Tests hors ligne : `test_soir.py`. Il refuse aussi de tourner si `PAPER_TRADING=false`.
 
+## Robot : protection krach (paper, actif depuis le 30 déc. 2026)
+
+`bot_protection.py` : quand le VIX dépasse le VIX3M en fin de séance, 10 % du compte sur VIXY ; tout est vendu quand l'alerte s'arrête.
+C'est une assurance : elle amortit les krachs rapides (2020, 2025), pas les baisses lentes (2022), et coûte un peu le reste du temps.
+Si le VIX est illisible ce jour-là, la position ne change pas. Pour la couper : `PROTECTION_ACTIVE = False` dans `lanceur.py`.
+Tests hors ligne : `test_protection.py`. Elle refuse aussi de tourner si `PAPER_TRADING=false`.
+
 ## Automatisation
 
 `lanceur.py` (workflow « Robots paper ») attend lui-même la bonne heure de New York et lance `bot_base.py`

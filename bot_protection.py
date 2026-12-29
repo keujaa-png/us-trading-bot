@@ -26,23 +26,20 @@ import bot_zone as bz
 SYMBOLE = "VIXY"
 PART = 0.10             # part du capital pendant l'alerte (choix de Jack, 30 déc. 2026)
 ECART = 0.02            # réajustement au-delà de 2 points d'écart
-FRAICHEUR = timedelta(minutes=45)      # les deux sources ont ~15 min de retard
+FRAICHEUR = timedelta(minutes=45)      # Yahoo donne ces indices avec ~15 min de retard
 log = logging.getLogger("Protection")
 _lecture = {}           # {jour: (vix, vix3m)}
 
 
-def _yahoo(nom):
-    m = requests.get(f"https://query1.finance.yahoo.com/v8/finance/chart/%5E{nom}", params={"interval": "1m", "range": "1d"},
-                     headers={"User-Agent": "Mozilla/5.0"}, timeout=6).json()["chart"]["result"][0]["meta"]
-    return float(m["regularMarketPrice"]), datetime.fromtimestamp(m["regularMarketTime"], bz.NY)
+def _yahoo(hote):
+    def lire_un(nom):
+        m = requests.get(f"https://{hote}.finance.yahoo.com/v8/finance/chart/%5E{nom}", params={"interval": "1m", "range": "1d"},
+                         headers={"User-Agent": "Mozilla/5.0"}, timeout=6).json()["chart"]["result"][0]["meta"]
+        return float(m["regularMarketPrice"]), datetime.fromtimestamp(m["regularMarketTime"], bz.NY)
+    return lire_un
 
 
-def _cboe(nom):
-    d = requests.get(f"https://cdn.cboe.com/api/global/delayed_quotes/quotes/_{nom}.json", timeout=6).json()["data"]
-    return float(d["current_price"]), datetime.fromisoformat(d["last_trade_time"]).replace(tzinfo=bz.NY)
-
-
-SOURCES = [("Cboe", _cboe), ("Yahoo", _yahoo)]
+SOURCES = [("Yahoo", _yahoo("query1")), ("Yahoo (secours)", _yahoo("query2"))]      # Cboe refuse les lectures automatiques
 
 
 def indices(maintenant, controle_age=True):
@@ -88,7 +85,7 @@ def agir(prevu=None):
     maintenant = bz.datetime.now(bz.NY)
     if not tc.get_clock().is_open:
         return
-    x = _lecture.get(maintenant.date())
+    x = _lecture.get(maintenant.date()) or indices(maintenant)      # lu à l'instant si un relais est passé entre-temps
     if not x:
         log.warning("Pas de lecture du VIX aujourd'hui : position inchangée.")
         return

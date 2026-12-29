@@ -72,6 +72,7 @@ def signaux(d, fin=390):
 if __name__ == "__main__":
     logging.disable(logging.CRITICAL)
     assert lanceur.SOIR_ACTIF and bot_soir.PART_CAPITAL == 1.0
+    lanceur.PROTECTION_ACTIVE = False      # tests à part : test_protection.py
     d = tz.barres_simulees(70, seed=8); ref = tz.reference(d); s = signaux(d); jours = sorted({k[0] for k in ref})
     tc = installer(d)
     for j in jours:
