@@ -58,6 +58,11 @@ def principal(max_minutes: int, maintenant=lambda: datetime.now(bz.NY), dormir=t
             log.info(f"{heure:%H:%M} {nom} : dépassé, ignoré.")
             continue
         if heure > limite:
+            # Attendre avant de passer le relais, sinon les exécutions s'enchaînent sans fin en quelques secondes.
+            attente = (min(limite, heure - timedelta(minutes=10)) - maintenant()).total_seconds()
+            if attente > 0:
+                log.info(f"Rien avant {heure:%H:%M} : attente de {attente / 60:.0f} min avant le relais.")
+                dormir(attente)
             log.info(f"Relais passé à l'exécution suivante avant {heure:%H:%M}.")
             return suite("oui")
         attente = (heure - maintenant()).total_seconds()

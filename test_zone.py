@@ -165,6 +165,17 @@ if __name__ == "__main__":
     tc = installer(d); os.environ["GITHUB_OUTPUT"] = "/tmp/sortie"; open("/tmp/sortie", "w").close()
     journee(j, (6, 0), 330); assert "suite=oui" in open("/tmp/sortie").read()
     journee(j, (11, 31), 330); assert open("/tmp/sortie").read().strip().endswith("suite=non") and tc.q == 0 and len(tc.base) == 1; print("ok relais entre deux exécutions")
+    for h in ((4, 1), (4, 29), (5, 0), (9, 50)):      # départ à toute heure : au plus 3 exécutions, toute la séance couverte
+        tc = installer(d); n = 0; Horloge.t = datetime(j.year, j.month, j.day, *h, tzinfo=NY)
+        while n < 10:
+            open("/tmp/sortie", "w").close(); n += 1; avant = Horloge.t
+            journee(j, (Horloge.t.hour, Horloge.t.minute), 330)
+            if "suite=oui" not in open("/tmp/sortie").read():
+                break
+            assert Horloge.t - avant > timedelta(minutes=60), "relais immédiat"
+            Horloge.t += timedelta(seconds=40)
+        assert n <= 3 and len(tc.base) == 1 and tc.q == 0, (h, n)
+    print("ok départ à toute heure, sans relais en boucle")
     del os.environ["GITHUB_OUTPUT"]
     if len(sys.argv) > 1:
         x = pd.read_pickle(sys.argv[1]); test_equivalence(x, "vraies barres NQ")
