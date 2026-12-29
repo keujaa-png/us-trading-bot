@@ -48,8 +48,7 @@ def intrajournalier(sym):
     d = pd.concat(lots); d = d[~d.index.duplicated()]
     tous = {j: g.set_index("minute") for j, g in d.groupby("jour")}; cles = sorted(tous)
     prec = {j: float(tous[i].close.iloc[-1]) for i, j in zip(cles, cles[1:])}
-    seuil = 380 if sym in ("QQQ", "SPY", "IWM", "GLD", "TLT", "USO", "EEM") else 380
-    ok = [j for j in cles if j in prec and tous[j].close.notna().sum() >= seuil and 0 in tous[j].index]
+    ok = [j for j in cles if j in prec and tous[j].close.notna().sum() > 370 and 0 in tous[j].index]
     O, C, V = [], [], []
     for j in ok:
         g = tous[j].reindex(range(390)); v = g.volume.fillna(0); tp = ((g.high + g.low + g.close) / 3).fillna(0)
@@ -104,7 +103,7 @@ def tendance_ls(c, frais=0.0005):
     """Suivi de tendance achat/vente sur obligations, or, matières premières, dollar, émergents. Mensuel, risque égal, 10 %/an visés."""
     p = c[TENDANCE]; r = p.pct_change(); sc = sum(p / p.shift(n) - 1 for n in bs.LOOKBACKS); vol = r.rolling(63).std() * 252 ** .5
     w = np.sign(sc) * (0.10 / len(TENDANCE) ** .5) / vol; fin = pd.Series(c.index, c.index).groupby(c.index.to_period("M")).tail(1).index
-    w = w.where(w.index.isin(fin)).ffill().shift(1); return ((w * r).sum(axis=1) - w.diff().abs().sum(axis=1) * frais)[w.notna().all(axis=1)]
+    w = w.loc[w.index.isin(fin)].reindex(w.index).ffill().shift(1); return ((w * r).sum(axis=1) - w.diff().abs().sum(axis=1) * frais)[w.notna().all(axis=1)]
 
 
 def btc(frais=0.0025):
@@ -153,7 +152,7 @@ if __name__ == "__main__":
     ajouts["20 % du robot vers tendance long/short"] = (tl, .2 * (tl + bil.reindex(idx) - base), .2 * (tl + bil.reindex(idx) - base) - 1e-5)
     ajouts["10 % du robot vers BTC tendance (2021->)"] = (btj, (.1 * (btj - base.reindex(btj.index))).reindex(idx).fillna(0), (.1 * (btj - base.reindex(btj.index))).reindex(idx).fillna(0) - 1e-5)
     A, B = idx < mi, idx >= mi; r0, ra, rb = s(ref), s(ref[A]), s(ref[B])
-    print("== REFERENCE robot + 95 % zone : %+.1f%%/an Sharpe %.2f perte max %.1f%% | moitie 1 %+.1f%% | moitie 2 %+.1f%%" % (100 * r0[0], r0[1], 100 * r0[2], 100 * ra[0], 100 * rb[0]))
+    print("== REFERENCE robot + 95 %% zone : %+.1f%%/an Sharpe %.2f perte max %.1f%% | moitie 1 %+.1f%% | moitie 2 %+.1f%%" % (100 * r0[0], r0[1], 100 * r0[2], 100 * ra[0], 100 * rb[0]))
     print(f"{'':46s} | seule: an, Sharpe, perte | corr duo | mois perdants du duo: moy, % gagnants | avec le duo: an, Sharpe, perte | gain M1, M2 | frais x2")
     for nom, (seule, plus, plus2) in ajouts.items():
         u = s(seule); t = ref + plus; v = s(t); g1, g2 = s(t[A])[0] - ra[0], s(t[B])[0] - rb[0]; g3 = s(ref + plus2)[0] - r0[0]; mm = M(plus).reindex(mal)
