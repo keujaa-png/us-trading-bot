@@ -242,6 +242,12 @@ def verifier():
     tc, dc = clients()
     compte = tc.get_account()
     log.info(f"Compte paper {compte.status.value} | marge x{compte.multiplier} | vente à découvert {'oui' if compte.shorting_enabled else 'NON'}")
+    conf = tc.get_account_configurations()
+    log.info(f"Pouvoir d'achat : {float(compte.buying_power) / float(compte.equity):.0%} du capital en séance, {float(compte.regt_buying_power or 0) / float(compte.equity):.0%} pour la nuit "
+             f"| marge initiale {float(compte.initial_margin or 0) / float(compte.equity):.0%}, de maintien {float(compte.maintenance_margin or 0) / float(compte.equity):.0%} | multiplicateur max réglé : {conf.max_margin_multiplier}")
+    for s in ("QQQ", "SSO", "QLD", "TQQQ", "SQQQ"):
+        x = tc.get_asset(s)
+        log.info(f"Marge {s} : " + ", ".join(f"{k} {v}" for k, v in x.model_dump().items() if "margin" in k))
     log.info("Positions : " + (", ".join(f"{p.symbol} {float(p.market_value) / float(compte.equity):.0%}" for p in tc.get_all_positions()) or "aucune")
              + " (en part du capital)")
     actif = tc.get_asset(SYMBOLE)
