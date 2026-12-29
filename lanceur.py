@@ -70,7 +70,7 @@ def noter_ordres(e: dict):
         neufs = [o for k, o in faits.items() if k not in _etat["ordres"]]
         if neufs:
             notif.envoyer("ordres", "Ordre passé" if len(neufs) == 1 else f"{len(neufs)} ordres passés",
-                          "\n".join(f"{'Achat' if o['sens'] > 0 else 'Vente'} {o['s']}, {o['q'] * o['prix']:,.0f} $".replace(",", " ") for o in reversed(neufs)), "./#ordres")
+                          "\n".join(f"{'Achat' if o['sens'] > 0 else 'Vente'} {o['s']}, " + f"{o['q'] * o['prix']:,.0f} $".replace(",", " ") for o in reversed(neufs)), "./#ordres")
     _etat["ordres"] = set(faits)
 
 

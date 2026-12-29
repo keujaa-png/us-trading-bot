@@ -24,9 +24,7 @@ const kv = (a, b, c = "") => `<div class="kv"><span>${a}</span><b class="${c}">$
 
 // ---------- calculs
 const depart = () => E.jours[0]?.[1] || E.compte.capital;
-function serie() {   // capital de fin de journée, avec le dernier point en direct
-  const l = E.jours.slice(), j = E.maj.slice(0, 10); if (l.length && l.at(-1)[0] >= j) l[l.length - 1] = [l.at(-1)[0], E.compte.capital]; return l;
-}
+const serie = () => E.jours;   // capital de fin de journée ; le dernier point est le jour en cours
 function pertes() { let h = 0, pire = 0, now = 0; for (const [, v] of serie()) { h = Math.max(h, v); now = v / h - 1; pire = Math.min(pire, now) } return { pire, now } }
 function parStrat() {
   const o = {}; let autres = 0;
@@ -41,7 +39,7 @@ function etatStrat(k) {   // [texte, classe de la pastille]
   return ["En attente", ""];
 }
 function regime() { const b = E.regime?.bourse; return !b ? null : b.panique ? "panique" : b.fond }
-const RG = { hausse: ["Hausse", "Le S&P 500 et le Nasdaq sont au-dessus de leur tendance de fond."], baisse: ["Baisse", "Le S&P 500 et le Nasdaq sont sous leur tendance de fond."], mitigé: ["Mitigé", "Le S&P 500 et le Nasdaq ne sont pas d'accord."], panique: ["Panique", "La peur à 1 mois dépasse la peur à 3 mois. Risque de chute brutale."] };
+const RG = { hausse: ["Hausse", "Le S&P 500 et le Nasdaq sont au-dessus de leur tendance de fond."], baisse: ["Baisse", "Le S&P 500 et le Nasdaq sont sous leur tendance de fond."], mitigé: ["Mitigé", "L'un des deux grands indices est en hausse de fond, l'autre en baisse."], panique: ["Panique", "La peur à 1 mois dépasse la peur à 3 mois. Risque de chute brutale."] };
 function sante() {   // [niveau, texte]
   const ouvertes = alertes.filter(a => a.open).length;
   if (ouvertes) return ["e", ouvertes > 1 ? `${ouvertes} problèmes en cours` : "Un problème en cours"];
@@ -72,10 +70,12 @@ function jauge(min, max, v, zones, bas) {   // zones : [de, à, couleur] ; bas :
 }
 function vRegime() {
   const b = E.regime?.bourse, r = regime(), v = E.signaux.vix, z = E.signaux.zone, zj = z && E.ouvert && Date.now() - Date.parse(z.t) < 45 * 6e4;
-  const ligne = (n, x) => `<div class="row"><span><b>${n}</b><span class="s">${jrs(x.depuis)} de Bourse</span></span><span><b class="${x.hausse ? "up" : "dn"}">${x.hausse ? "Hausse" : "Baisse"}</b><span class="s">${pc(x.ecart, 1)} de sa moyenne 200 j</span></span></div>`;
-  return `<h1>Bourse américaine</h1>${r ? `<p class="rg ${r}">${RG[r][0]}</p><p class="mut">${RG[r][1]}</p>${ligne("S&amp;P 500", b.SPY)}${ligne("Nasdaq 100", b.QQQ)}` : `<p class="empty">Régime indisponible pour le moment.</p>`}
+  const ligne = (n, s, x) => `<div class="row"><span><b>${n}</b><span class="s">${jrs(x.depuis)} de Bourse</span><span class="s">bascule ${x.hausse ? "sous" : "au-dessus de"} ${nf(x.seuil, 0)} $ (${s})</span></span><span><b class="${x.hausse ? "up" : "dn"}">${x.hausse ? "Hausse" : "Baisse"}</b><span class="s">${nf(x.prix, 2)} $</span><span class="s">${pc(x.ecart, 1)} du seuil</span></span></div>`;
+  return `<h1>Bourse américaine</h1>${r ? `<p class="rg ${r}">${RG[r][0]}</p><p class="mut">${RG[r][1]}</p>${ligne("S&amp;P 500", "SPY", b.SPY)}${ligne("Nasdaq 100", "QQQ", b.QQQ)}` : `<p class="empty">Régime indisponible pour le moment.</p>`}
   <div class="row"><span><b>Dans la journée</b><span class="s">${zj ? `Contrôle de ${heure(z.t)}` : E.ouvert ? "Premier contrôle à 10h00, New York" : "Bourse fermée"}</span></span><span><b class="${zj ? cl(z.position) : ""}">${!zj ? "–" : z.position > 0 ? "Acheteur" : z.position < 0 ? "Vendeur" : "Neutre"}</b><span class="s">zone de bruit</span></span></div>
-  <div class="row"><span><b>Le robot est exposé</b><span class="s">1x = comme détenir le S&amp;P 500</span></span><b>${nf(E.regime?.expo ?? 0, 2)}x</b></div>
+  ${zj ? jauge(z.bas - (z.haut - z.bas) * .35, z.haut + (z.haut - z.bas) * .35, [z.prix, nf(z.prix, 2)], [[z.bas, z.haut, "#3a545d"]], [[z.bas, "vend sous " + nf(Math.min(z.bas, z.vwap), 0)], [z.haut, "achète sur " + nf(Math.max(z.haut, z.vwap), 0)]]) : ""}
+  <h2>Ce que fait le robot</h2>${kv("Exposition à la Bourse", nf(E.regime?.expo ?? 0, 2) + "x")}${kv("Détient", E.positions.filter(p => p.s !== "BIL" && p.s !== "IEF").sort((a, b) => Math.abs(b.part) - Math.abs(a.part)).map(p => `${p.q < 0 ? "vendeur " : ""}${esc(NOM[p.s] || p.s)} ${nf(Math.abs(p.part) * 100, 0)} %`).join("<br>") || "rien")}${kv("À l'abri", nf(E.positions.filter(p => p.s === "BIL" || p.s === "IEF").reduce((a, p) => a + p.part, 0) * 100, 0) + " %")}
+  <p class="s mut">1x : comme détenir le S&amp;P 500 avec tout le compte.</p>
   ${v ? `<h2>Peur</h2><p class="mut">Alerte quand le VIX passe au-dessus du VIX 3 mois.</p>${jauge(Math.min(v.vix, v.vix3m) * .8, Math.max(v.vix, v.vix3m) * 1.2, [v.vix, "VIX " + nf(v.vix, 1)], [[0, v.vix3m, "color-mix(in srgb,var(--up) 45%,transparent)"], [v.vix3m, 999, "color-mix(in srgb,var(--dn) 55%,transparent)"]], [[v.vix3m, "3 mois " + nf(v.vix3m, 1)]])}` : ""}`;
 }
 function courbeTrades(t, k) {   // petit cumul des gains
@@ -86,7 +86,7 @@ function vStrategies() {
   const st = parStrat(), s = E.signaux, d0 = depart();
   const detail = {
     base: () => { const b = s.base || {}; return (b.tendance || []).map(x => kv(x.s === "SPY" ? "S&amp;P 500, tendance de fond" : "Nasdaq 100, tendance de fond", `${pc(x.ecart, 1)}`, cl(x.ecart))).join("") + ((b.classement || []).length ? `<div class="kv"><span>Secteurs les plus forts</span><b>${b.classement.slice(0, 3).map(x => esc(NOM[x.s] || x.s)).join(", ")}</b></div>` : "") + (b.fin_mois ? kv("Prochaine révision", jourC(b.fin_mois)) : "") },
-    zone: () => { const z = s.zone; if (!z) return kv("Dernier contrôle", "pas encore"); const m = (z.haut - z.bas) * .35 || 1; return jauge(z.bas - m, z.haut + m, [z.prix, nf(z.prix, 2)], [[z.bas, z.haut, "var(--line)"]], [[z.bas, nf(z.bas, 0)], [z.haut, nf(z.haut, 0)]]) + `<p class="s mut">QQQ au contrôle de ${heure(z.t)}. Achat au-dessus de la zone grise, vente en dessous.</p>` },
+    zone: () => { const z = s.zone; if (!z) return kv("Dernier contrôle", "pas encore"); const m = (z.haut - z.bas) * .35 || 1; return jauge(z.bas - m, z.haut + m, [z.prix, nf(z.prix, 2)], [[z.bas, z.haut, "#3a545d"]], [[z.bas, nf(z.bas, 0)], [z.haut, nf(z.haut, 0)]]) + `<p class="s mut">QQQ au contrôle de ${heure(z.t)}. Achat au-dessus de la zone grise, vente en dessous.</p>` },
     soir: () => { const x = s.soir; return x ? jauge(0, 1, [x.place, nf(x.place * 100, 0) + " %"], [[0, x.seuil, "color-mix(in srgb,var(--c-soir) 65%,transparent)"]], [[0, "plus bas"], [1, "plus haut"]]) + `<p class="s mut">Place de QQQ dans sa journée. Achat s'il finit dans la partie violette (moins de ${nf(x.seuil * 100, 0)} %).</p>` : "" },
     protection: () => s.vix ? kv("VIX", nf(s.vix.vix, 1)) + kv("VIX 3 mois", nf(s.vix.vix3m, 1)) + kv("Alerte", s.vix.vix > s.vix.vix3m ? "Oui" : "Non", s.vix.vix > s.vix.vix3m ? "warn" : "") : ""
   };
@@ -101,7 +101,7 @@ function vOrdres() {
 }
 function vAlertes() {
   const [n, t] = sante(), pr = E?.prochain, noms = { zone: "contrôle de la zone de bruit", "zone-fin": "fermeture de la zone de bruit", base: "Dual Momentum", "soir-vente": "revente de l'achat du soir", "soir-achat": "achat du soir", "protection-lecture": "lecture du VIX", protection: "protection krach" };
-  const a = x => `<a class="row" href="${esc(x.url)}" target="_blank" rel="noopener"><span><b>${jourL(x.t)}</b><span class="s">${esc(x.txt)}</span></span><span class="${x.open ? "dn" : "mut"}">${x.open ? "En cours" : "Réglé"}</span></a>`;
+  const a = x => `<a class="row" href="${esc(x.url)}" target="_blank" rel="noopener"><span><b>${jourL(x.t).replace(/^./, c => c.toUpperCase())}</b><span class="s">${esc(x.txt)}</span></span><span class="${x.open ? "dn" : "mut"}">${x.open ? "En cours" : "Réglé"}</span></a>`;
   return `<h1>État des robots</h1><p class="rg ${n === "e" ? "baisse" : n ? "mitigé" : "hausse"}" style="font-size:26px">${esc(t)}</p>
   ${E ? kv("Dernières données", `${jourC(E.maj.slice(0, 10))}, ${heure(E.maj)}`) : ""}${kv("Robot sur GitHub", robot === null ? "–" : robot ? "En marche" : "À l'arrêt", robot === false ? "warn" : "")}${pr ? kv("Prochain rendez-vous", `${jourC(pr.t.slice(0, 10))}, ${heure(pr.t)}`) + `<p class="s mut" style="text-align:right;margin-top:-4px">${esc(noms[pr.nom] || pr.nom)}</p>` : ""}
   <h2>Problèmes</h2>${alertes.map(a).join("") || `<p class="empty">Aucun problème signalé.</p>`}
@@ -151,7 +151,7 @@ async function charger() {
   try {
     if (Date.now() - store.get("alT", 0) > 24e4 || robot === null) {   // GitHub limite les lectures : une fois toutes les 4 minutes
       const [i, w] = await Promise.all([fetch(`${API}/issues?state=all&per_page=30&creator=github-actions%5Bbot%5D`), fetch(`${API}/actions/workflows/robots.yml/runs?per_page=5&status=in_progress`)]);
-      if (i.ok) { alertes = (await i.json()).filter(x => x.user?.login === "github-actions[bot]" && x.title.startsWith("Alerte robots")).slice(0, 15).map(x => ({ t: x.created_at, open: x.state === "open", url: x.html_url, txt: (x.body || "").split("\n")[0].replace(/^- /, "").replace(/^\d\d\/\d\d \d\d:\d\d NY, /, "").slice(0, 220) })); store.set("alertes", alertes) }
+      if (i.ok) { alertes = (await i.json()).filter(x => x.user?.login === "github-actions[bot]" && x.title.startsWith("Alerte robots")).slice(0, 15).map(x => ({ t: x.created_at, open: x.state === "open", url: x.html_url, txt: (x.body || "").split("\n")[0].replace(/^- /, "").replace(/^\d\d\/\d\d \d\d:\d\d NY, (Lanceur|ZoneBot|SoirBot|Protection|BaseBot) : /, "").slice(0, 220) })); store.set("alertes", alertes) }
       if (w.ok) { robot = (await w.json()).total_count > 0; store.set("alT", Date.now()) }
     }
   } catch {}

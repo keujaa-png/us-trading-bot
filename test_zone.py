@@ -8,6 +8,7 @@ import numpy as np
 import pandas as pd
 
 os.environ.update(ALPACA_API_KEY="x", ALPACA_SECRET_KEY="y", PAPER_TRADING="true")
+os.environ.pop("GH_TOKEN", None)          # les tests ne doivent jamais toucher aux données de la vraie app
 import bot_zone as bz
 import lanceur
 import zone_strategy as zs

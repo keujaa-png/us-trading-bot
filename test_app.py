@@ -1,0 +1,61 @@
+"""Tests hors ligne des données de l'app et des notifications. `python test_app.py` (node nécessaire pour vérifier le chiffrement de l'app)"""
+import base64
+import json
+import os
+import re
+import subprocess
+import types
+from datetime import date, datetime, timezone
+
+import test_zone as tz          # règle l'environnement de test
+import lanceur
+import notif
+import suivi
+from alpaca.trading.enums import OrderSide, OrderStatus
+
+T = lambda j, h, m=0: datetime(2026, 12, j, h, m, tzinfo=timezone.utc)
+
+
+def o(sym, sens, q, prix, quand, cid): return types.SimpleNamespace(symbol=sym, side=OrderSide.BUY if sens > 0 else OrderSide.SELL, filled_qty=str(q), filled_avg_price=str(prix), filled_at=quand,
+                                                                    submitted_at=quand, client_order_id=cid, status=OrderStatus.FILLED)
+
+
+if __name__ == "__main__":
+    # une position appartient à la stratégie qui l'ouvre, même si une autre la solde ; retournement achat -> vente le même jour ; VIXY réajusté
+    L = [o("QQQ", 1, 10, 100, T(1, 15), "zone-a-achat"), o("QQQ", -1, 10, 103, T(1, 16), "zone-a-sortie"), o("QQQ", -1, 10, 103, T(1, 16, 1), "zone-a-vente"), o("QQQ", 1, 10, 101, T(1, 20), "zone-a-fin0"),
+         o("QQQ", 1, 20, 100, T(1, 21), "soir-1-achat"), o("QQQ", -1, 20, 98, T(2, 15), "zone-b-reliquat"), o("QQQ", 1, 5, 100, T(3, 15), "zone-c-achat"), o("BIL", 1, 5, 90, T(3, 15), "base-x"),
+         o("VIXY", 1, 100, 20, T(1, 21), "prot-1-achat"), o("VIXY", -1, 40, 30, T(2, 21), "prot-2-vente"), o("VIXY", -1, 60, 25, T(3, 21), "prot-3-vente")]
+    r = suivi.resultats(L, [types.SimpleNamespace(symbol="QQQ", market_value="520")])
+    assert [x["gain"] for x in r["zone"]["trades"]] == [30, 20] and r["zone"]["ouvert"] == 20 and [x["gain"] for x in r["soir"]["trades"]] == [-40] and [x["gain"] for x in r["protection"]["trades"]] == [700], r
+    print("ok gains rangés par stratégie")
+    m = suivi.mois([("2026-12-02", 100000), ("2026-12-31", 99000), ("2027-01-04", 98000), ("2027-01-29", 103950)], [("2026-12-02", 600), ("2026-12-31", 606), ("2027-01-29", 600)])
+    assert [(x["m"], x["p"]) for x in m] == [("2026-12", -0.01), ("2027-01", 0.05)]; print("ok perf par mois")
+    # abonnement chiffré par le vrai code de l'app, ouvert par le vrai code du robot
+    app = open("docs/app.js").read(); f = re.search(r"const b64 = .*?;\n", app).group(0) + re.search(r"async function sceller.*?\n}\n", app, re.S).group(0)
+    abo = {"endpoint": "https://web.push.apple.com/abc", "keys": {"p256dh": "k", "auth": "a"}, "genres": ["bugs", "mois"]}
+    js = f"globalThis.crypto ??= require('crypto').webcrypto;{f};sceller({json.dumps(json.dumps(abo))}, {json.dumps(notif.cle_publique())}).then(x => console.log(x))"
+    scelle = subprocess.run(["node", "-e", js], capture_output=True, text=True, check=True).stdout.strip()
+    assert notif.ouvrir("Texte\n\n" + scelle) == abo; print("ok chiffrement de l'app lu par le robot")
+    for faux in ({**abo, "endpoint": "https://pirate.example/x"}, {**abo, "endpoint": "http://web.push.apple.com/x"}):
+        s = subprocess.run(["node", "-e", js.replace(json.dumps(json.dumps(abo)), json.dumps(json.dumps(faux)))], capture_output=True, text=True).stdout.strip()
+        try: notif.ouvrir(s); raise AssertionError("accepté")
+        except ValueError: pass
+    # demandes : seul le propriétaire du dépôt est accepté
+    faits, garde = [], []
+    rep = lambda j, code=200: types.SimpleNamespace(json=lambda: j, status_code=code, ok=code < 400, raise_for_status=lambda: None)
+    issues = [{"number": 1, "title": "Abonnement notifications ab", "user": {"login": "pirate"}, "body": scelle}, {"number": 2, "title": "Abonnement notifications cd", "user": {"login": "keujaa-png"}, "body": scelle},
+              {"number": 3, "title": "Autre", "user": {"login": "keujaa-png"}, "body": ""}, {"number": 4, "title": "Abonnement notifications ef", "user": {"login": "keujaa-png"}, "body": "n'importe quoi"}]
+    suivi._gh = lambda meth, ch, **k: rep(issues) if ch.startswith("issues?") else (faits.append((ch, k["state_reason"])), rep({}))[1] if meth == "PATCH" else rep({}, 404)
+    suivi.deposer = lambda nom, c, msg: garde.append((nom, c)); vrai = notif.envoyer; notif.envoyer = lambda *a, seulement=None, **k: len(seulement or [])
+    assert notif.demandes() == 1 and faits == [("issues/2", "completed"), ("issues/4", "not_planned")] and garde[0][0] == "abonnes.bin" and b"apple" not in garde[0][1]
+    suivi._gh = lambda *a, **k: rep({"content": base64.b64encode(garde[0][1]).decode()}); assert notif.abonnes() == [abo]; print("ok abonnements : propriétaire seulement, gardés chiffrés")
+    # perf du mois envoyée au soir du dernier jour seulement ; ordres neufs annoncés une fois
+    envois = []; notif.envoyer = lambda g, t, c, *a, **k: envois.append((g, t, c)); os.environ["GH_TOKEN"] = "essai"
+    base = {"mois": [{"m": "2026-12", "p": -0.0051, "spy": 0.004}], "compte": {"capital": 99490}, "jours": [["2026-12-02", 100000]], "ordres": []}; suivi.publier = lambda p: base
+    cal = [date(2026, 12, 30), date(2026, 12, 31), date(2027, 1, 4)]; lanceur.perf_du_mois(cal[0], cal); assert not envois; lanceur.perf_du_mois(cal[1], cal)
+    assert envois == [("mois", "Perf du mois : −0,51 %", "S&P 500 : +0,40 %\nDepuis le début : −0,51 %")]; print("ok perf du mois :", envois[0][1], "|", envois[0][2].replace("\n", " | ")); envois.clear()
+    x = {"t": "1", "s": "QQQ", "sens": 1, "q": 100, "prix": 680.0, "etat": "filled"}; lanceur.noter_ordres({"ordres": []}); lanceur.noter_ordres({"ordres": [x]}); lanceur.noter_ordres({"ordres": [x]})
+    assert envois == [("ordres", "Ordre passé", "Achat QQQ, 68 000 $")], envois; print("ok ordre annoncé une seule fois")
+    # l'attente tient l'app à jour sans dépasser l'heure
+    t = [1e9]; n = []; lanceur.time = types.SimpleNamespace(time=lambda: t[0], sleep=lambda s: t.__setitem__(0, t[0] + s)); notif.demandes = lambda: n.append(t[0]); suivi.publier = lambda p: (t.__setitem__(0, t[0] + 25), base)[1]; lanceur._etat["publie"] = 0
+    lanceur.patienter(1800); assert abs(t[0] - 1e9 - 1800) < 1 and len(n) > 8 and max(n) <= 1e9 + 1800 - 90, (t[0] - 1e9, len(n)); print(f"ok attente de 30 min tenue à la seconde, {len(n)} passages pour l'app")

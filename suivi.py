@@ -105,6 +105,16 @@ def tendance(c) -> dict:
             "classement": [{"s": k, "score": round(float(v), 4)} for k, v in sc[bs.OFFENSIVE].nlargest(5).items()]}
 
 
+def dernier_controle(maintenant):
+    """Dernier contrôle de la zone de bruit ; après un relais, on reprend celui que l'exécution précédente a publié."""
+    if bz.DERNIER is None and os.getenv("GH_TOKEN"):
+        r = _gh("GET", "contents/etat.json?ref=donnees")
+        z = json.loads(base64.b64decode(r.json()["content"]))["signaux"]["zone"] if r.ok else None
+        if z and datetime.fromisoformat(z["t"]).date() == maintenant.date():
+            bz.DERNIER = z
+    return bz.DERNIER
+
+
 def etat(prochain=None) -> dict:
     tc, dc = bz.clients()
     maintenant = datetime.now(bz.NY)
@@ -116,6 +126,10 @@ def etat(prochain=None) -> dict:
     debut = premier.astimezone(bz.NY).strftime("%Y-%m-%d") if premier else maintenant.strftime("%Y-%m-%d")
     avant = [x for x in jours if x[0] < debut][-1:]
     jours = avant + [x for x in jours if x[0] >= debut]
+    aujourdhui = maintenant.strftime("%Y-%m-%d")
+    seance = [c for c in tc.get_calendar(GetCalendarRequest(start=maintenant.date(), end=maintenant.date())) if c.date == maintenant.date()]
+    if seance and maintenant.hour * 60 + maintenant.minute >= 570:
+        jours = [x for x in jours if x[0] != aujourdhui] + [(aujourdhui, round(capital, 2))]      # le jour en cours, en direct
     a = datetime.fromisoformat(jours[0][0]) if jours else maintenant
     d = dc.get_stock_bars(StockBarsRequest(symbol_or_symbols="SPY", timeframe=TimeFrame.Day, start=a, adjustment=Adjustment.ALL, feed=DataFeed.IEX)).df
     spy = [(t.astimezone(bz.NY).strftime("%Y-%m-%d"), round(float(v), 2)) for (_, t), v in d["close"].items()]
@@ -141,7 +155,7 @@ def etat(prochain=None) -> dict:
         "ordres": [{"t": (o.filled_at or o.submitted_at).isoformat(), "s": o.symbol, "qui": strategie(o), "sens": 1 if o.side == OrderSide.BUY else -1, "q": float(o.filled_qty or o.qty or 0),
                     "prix": float(o.filled_avg_price) if o.filled_avg_price else None, "etat": o.status.value} for o in ordres[-150:]][::-1],
         "resultats": res,
-        "signaux": {"zone": getattr(bz, "DERNIER", None), "soir": {"place": round(bot_soir.place(q.close, q.high, q.low), 3), "seuil": bot_soir.SEUIL, "prix": q.close, "haut": q.high, "bas": q.low},
+        "signaux": {"zone": essayer("Dernier contrôle", lambda: dernier_controle(maintenant), None), "soir": {"place": round(bot_soir.place(q.close, q.high, q.low), 3), "seuil": bot_soir.SEUIL, "prix": q.close, "haut": q.high, "bas": q.low},
                     "vix": {"vix": vix[0], "vix3m": vix[1]} if vix else None, "base": {**dm, "fin_mois": str(fin_mois) if fin_mois else None}},
         "regime": {"bourse": essayer("Régime Bourse", lambda: regime.bourse(clotures, vix), None), "expo": round(sum(float(p.market_value) * beta.get(p.symbol, 1) for p in positions) / capital, 3)},
         "prochain": prochain,
