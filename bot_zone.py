@@ -31,7 +31,8 @@ from alpaca.trading.requests import GetOrdersRequest, MarketOrderRequest
 import zone_strategy as zs
 
 SYMBOLE = "QQQ"
-PART_CAPITAL = 0.50              # montant engagé par trade, en part du capital du compte (sans levier)
+PART_CAPITAL = 1.00              # montant engagé par trade, en part du capital (choix de Jack, 30 déc. 2026). S'ajoute au robot de base,
+                                 # donc emprunté en séance : limité à 95 % du pouvoir d'achat restant, soit ~95 % du capital en pratique
 RETARD_SIP = timedelta(minutes=16)   # l'offre gratuite d'Alpaca exclut les 15 dernières minutes du flux complet
 NY = ZoneInfo("America/New_York")
 FINAL = {OrderStatus.FILLED, OrderStatus.CANCELED, OrderStatus.REJECTED, OrderStatus.EXPIRED}

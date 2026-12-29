@@ -1,12 +1,14 @@
 """Chef d'orchestre des robots pendant la séance de New York.
 
-Depuis le 29 déc. 2026, seul Dual Momentum + tendance (bot_base.py) tourne : la zone de bruit est coupée (ZONE_ACTIVE).
+Depuis le 30 déc. 2026, la zone de bruit (bot_zone.py) tourne par-dessus Dual Momentum + tendance (bot_base.py).
+ZONE_ACTIVE = False la coupe sans toucher au reste.
 
 GitHub déclenche ses tâches planifiées avec plusieurs heures de retard. Ce script est donc lancé en avance
 (n'importe quand après 4h00 à New York), puis il attend lui-même les bonnes heures :
     10h00, 10h30 ... 15h30 : contrôle de la zone de bruit (QQQ)
     10 min avant la clôture : Dual Momentum (bot_base.py)
-    15h58                   : la zone de bruit solde sa position
+    15h58                   : la zone de bruit solde sa position (dès 15h49 le dernier jour de la semaine ou du mois,
+                              pour laisser tout le pouvoir d'achat au rééquilibrage de Dual Momentum)
 Il s'arrête au bout de --max minutes et écrit suite=oui si la séance n'est pas finie.
 Les jours de clôture anticipée, la zone de bruit ne trade pas.
 """
@@ -22,17 +24,24 @@ from alpaca.trading.requests import GetCalendarRequest
 import bot_zone as bz
 
 log = logging.getLogger("Lanceur")
-ZONE_ACTIVE = False                    # True pour remettre en route la zone de bruit (QQQ)
+ZONE_ACTIVE = True                     # False pour couper la zone de bruit (QQQ)
 TOLERANCE = timedelta(minutes=8)       # au-delà, un rendez-vous manqué est abandonné
 
 
-def programme(ouverture: datetime, fermeture: datetime) -> list:
+def fin_de_periode(jour, seances: list) -> bool:
+    """Dernière séance de la semaine ou du mois : Dual Momentum + tendance peut rééquilibrer ce jour-là."""
+    suivantes = [s for s in seances if s > jour]
+    return not suivantes or suivantes[0].isocalendar()[:2] != jour.isocalendar()[:2] or suivantes[0].month != jour.month
+
+
+def programme(ouverture: datetime, fermeture: datetime, reequilibrage: bool = False) -> list:
     """[(heure, nom, fonction)] de la séance."""
     p = [(fermeture - timedelta(minutes=10), "base", lambda t: subprocess.run([sys.executable, "bot_base.py"], check=False))]
     if ZONE_ACTIVE and (fermeture - ouverture) >= timedelta(hours=6, minutes=30):
         for m in bz.zs.CONTROLES:
             p.append((ouverture + timedelta(minutes=m), "zone", bz.controle))
-        p.append((fermeture - timedelta(minutes=2), "zone-fin", lambda t: bz.cloture()))
+        for avant in ([11, 2] if reequilibrage else [2]):      # le second passage ne fait rien si tout est déjà soldé
+            p.append((fermeture - timedelta(minutes=avant), "zone-fin", lambda t: bz.cloture()))
     return sorted(p, key=lambda x: x[0])
 
 
@@ -45,8 +54,8 @@ def suite(valeur: str):
 def principal(max_minutes: int, maintenant=lambda: datetime.now(bz.NY), dormir=time.sleep):
     tc, _ = bz.clients()
     debut = maintenant()
-    jour = tc.get_calendar(GetCalendarRequest(start=debut.date(), end=debut.date()))
-    jour = [c for c in jour if c.date == debut.date()]
+    calendrier = tc.get_calendar(GetCalendarRequest(start=debut.date(), end=debut.date() + timedelta(days=10)))
+    jour = [c for c in calendrier if c.date == debut.date()]
     if not jour:
         log.info("Pas de séance aujourd'hui.")
         return suite("non")
@@ -56,7 +65,8 @@ def principal(max_minutes: int, maintenant=lambda: datetime.now(bz.NY), dormir=t
         return suite("non")
     limite = debut + timedelta(minutes=max_minutes)
     log.info(f"Séance du {debut:%Y-%m-%d}, clôture à {ferm:%H:%M}.")
-    for heure, nom, action in programme(ouv, ferm):
+    echec = False
+    for heure, nom, action in programme(ouv, ferm, fin_de_periode(debut.date(), [c.date for c in calendrier])):
         if maintenant() > heure + TOLERANCE:
             log.info(f"{heure:%H:%M} {nom} : dépassé, ignoré.")
             continue
@@ -74,6 +84,9 @@ def principal(max_minutes: int, maintenant=lambda: datetime.now(bz.NY), dormir=t
             dormir(attente)
         try:
             action(heure)
+            echec = echec and nom != "zone-fin"
+        except SystemExit:            # position QQQ non soldée : Dual Momentum doit quand même passer
+            echec = True
         except Exception:
             log.exception(f"{heure:%H:%M} {nom} : erreur, on continue.")
     log.info("Séance terminée.")
@@ -85,6 +98,8 @@ def principal(max_minutes: int, maintenant=lambda: datetime.now(bz.NY), dormir=t
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
             f.write("### Zone de bruit (paper)\n" + resume.replace("\n", "  \n") + "\n")
     suite("non")
+    if echec:
+        sys.exit("La position QQQ est restée ouverte après la clôture.")      # exécution en rouge sur GitHub
 
 
 if __name__ == "__main__":
