@@ -146,6 +146,20 @@ def test_equivalence(d, nom):
 if __name__ == "__main__":
     import logging
     logging.disable(logging.CRITICAL)
+    assert lanceur.ZONE_ACTIVE is False, "la zone de bruit doit rester coupée tant que Jack ne la redemande pas"
+    d = barres_simulees(); j0 = sorted(set(d.index.date))[-1]
+    for h in ((4, 1), (9, 34), (15, 5), (15, 45)):      # zone coupée : Dual Momentum une seule fois à 15h50, rien d'autre
+        tc = installer(d); os.environ["GITHUB_OUTPUT"] = "/tmp/sortie"; n = 0; Horloge.t = datetime(j0.year, j0.month, j0.day, *h, tzinfo=NY)
+        while n < 10:
+            open("/tmp/sortie", "w").close(); n += 1
+            journee(j0, (Horloge.t.hour, Horloge.t.minute), 330)
+            if "suite=oui" not in open("/tmp/sortie").read():
+                break
+            Horloge.t += timedelta(seconds=40)
+        assert n <= 3 and not tc.ordres and [(t.hour, t.minute) for t in tc.base] == [(15, 50)], (h, n)
+    del os.environ["GITHUB_OUTPUT"]
+    print("ok zone coupée : seul Dual Momentum tourne, à 15h50")
+    lanceur.ZONE_ACTIVE = True      # la suite teste le code de la zone, conservé mais inactif
     d = barres_simulees()
     tc = test_equivalence(d, "données simulées")
     print(bz.rapport())

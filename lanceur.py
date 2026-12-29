@@ -1,4 +1,6 @@
-"""Chef d'orchestre des deux robots pendant la séance de New York.
+"""Chef d'orchestre des robots pendant la séance de New York.
+
+Depuis le 29 déc. 2026, seul Dual Momentum + tendance (bot_base.py) tourne : la zone de bruit est coupée (ZONE_ACTIVE).
 
 GitHub déclenche ses tâches planifiées avec plusieurs heures de retard. Ce script est donc lancé en avance
 (n'importe quand après 4h00 à New York), puis il attend lui-même les bonnes heures :
@@ -20,13 +22,14 @@ from alpaca.trading.requests import GetCalendarRequest
 import bot_zone as bz
 
 log = logging.getLogger("Lanceur")
+ZONE_ACTIVE = False                    # True pour remettre en route la zone de bruit (QQQ)
 TOLERANCE = timedelta(minutes=8)       # au-delà, un rendez-vous manqué est abandonné
 
 
 def programme(ouverture: datetime, fermeture: datetime) -> list:
     """[(heure, nom, fonction)] de la séance."""
     p = [(fermeture - timedelta(minutes=10), "base", lambda t: subprocess.run([sys.executable, "bot_base.py"], check=False))]
-    if (fermeture - ouverture) >= timedelta(hours=6, minutes=30):
+    if ZONE_ACTIVE and (fermeture - ouverture) >= timedelta(hours=6, minutes=30):
         for m in bz.zs.CONTROLES:
             p.append((ouverture + timedelta(minutes=m), "zone", bz.controle))
         p.append((fermeture - timedelta(minutes=2), "zone-fin", lambda t: bz.cloture()))
@@ -74,6 +77,8 @@ def principal(max_minutes: int, maintenant=lambda: datetime.now(bz.NY), dormir=t
         except Exception:
             log.exception(f"{heure:%H:%M} {nom} : erreur, on continue.")
     log.info("Séance terminée.")
+    if not ZONE_ACTIVE:
+        return suite("non")
     resume = bz.rapport()
     log.info(resume)
     if os.getenv("GITHUB_STEP_SUMMARY"):
