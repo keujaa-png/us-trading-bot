@@ -39,7 +39,6 @@ def base(nom,cible,quand='semaine',frais=5e-4,debut=253):
         if pos: out[j]=v/val-1; mg[j]=sum(q*cv[n,cols[x]]*MARGE.get(x,.5) for x,q in pos.items())/v
         val=v; att=cible(j,j in sem,j in mois,etat)
     r=(pd.Series(out),pd.Series(mg)); _cache[(nom,frais)]=r; return r
-CU=C[sorted(set(bs.SIGNAL_TICKERS+bs.HOLDABLE))]
 def cible(lev=lambda j:{"SPY":("SSO",.25),"QQQ":("QLD",.25)},sortie=False,panique=None,univers=None,top=3,dm=.5):
     """Dual Momentum + tendance. lev(j) : ETF et part par indice. sortie : vend l'ETF à levier dès le jour où l'indice passe sous sa moyenne. panique(j) : tout en BIL."""
     U=univers or bs.OFFENSIVE; sc=sum(C[list(set(U+["IEF","SHY"]))].pct_change(n) for n in bs.LOOKBACKS)/3; up={"SPY":s200,"QQQ":q200}; b126=(C.IEF.pct_change(126)>C.SHY.pct_change(126))
