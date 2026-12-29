@@ -45,7 +45,7 @@ jobs:
           cache: pip
       - run: pip install -q "alpaca-py>=0.35.0" "pandas>=2.2.0" "numpy>=1.26.0" python-dotenv requests tzdata pywebpush
       - if: ${{ inputs.mode == 'verifier' }}
-        run: python bot_zone.py --verifier && python bot_soir.py --verifier && python bot_protection.py --verifier
+        run: python bot_zone.py --verifier && python bot_soir.py --verifier && python bot_protection.py --verifier && python bot_base.py --dry-run --force
       - if: ${{ inputs.mode == 'backtest' }}
         run: python backtest_zone.py 2016
       - if: ${{ inputs.mode == 'rapport' }}

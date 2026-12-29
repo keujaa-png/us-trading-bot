@@ -104,6 +104,7 @@ def tendance(c) -> dict:
     """Où en sont Dual Momentum et la tendance, avec les clôtures jusqu'à hier et le dernier prix."""
     sc = sum(c.iloc[-1] / c.iloc[-1 - n] - 1 for n in bs.LOOKBACKS) / len(bs.LOOKBACKS)
     return {"tendance": [{"s": a, "etf": b, "ecart": round(float(c[a].iloc[-1] / c[a].iloc[-bs.SMA_TREND:].mean() - 1), 4)} for a, b in bs.TREND_POCKETS],
+            "filtres": bs.filtres(c, c.index[-1]),
             "classement": [{"s": k, "score": round(float(v), 4)} for k, v in sc[bs.OFFENSIVE].nlargest(5).items()]}
 
 

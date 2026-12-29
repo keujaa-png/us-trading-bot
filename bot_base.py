@@ -1,4 +1,4 @@
-"""Robot Alpaca pour la stratégie « base » sans marge (Dual Momentum 1,0x + tendance SSO/QLD). Paper par défaut.
+"""Robot Alpaca pour la stratégie « base » sans marge (Dual Momentum 1,0x + tendance SSO/QLD filtrée + or et obligations). Paper par défaut.
 
 Usage :
     python bot_base.py --dry-run          # affiche signaux, cibles et ordres prévus ; n'envoie RIEN
@@ -134,6 +134,7 @@ def run(check_window=False, dry_run=False, force=False):
     d = bs.decide(fetch_closes(dc), week_end, month_end, leverage, force)
     log.info(f"Dual Momentum (signal du {d['dm_asof'].date()}) : {d['dm']}")
     log.info(f"Tendance (signal du {d['trend_asof'].date()}) : {d['trend']}")
+    log.info("Filtres du levier : " + ", ".join(f"{n} {'en hausse' if v else 'EN BAISSE, moitié du levier coupée'}" for n, v in d["filtres"].items()))
     log.info(f"Cibles (% du capital) : " + ", ".join(f"{k} {v * 100:.1f}%" for k, v in d["targets"].items())
              + f" | exposition totale {sum(d['targets'].values()) * 100:.0f}%")
 

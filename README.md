@@ -89,7 +89,10 @@ Pour tout arrêter : Actions → « Robots paper » → menu « … » → Disab
 
 ## Robot : stratégie « base » (paper trading par défaut)
 
-`bot_base.py` exécute 50 % Dual Momentum sectoriel (sans marge) + 50 % tendance à levier SSO/QLD.
+`bot_base.py` exécute 40 % Dual Momentum sectoriel (sans marge) + 40 % tendance à levier SSO/QLD + 10 % or + 10 % obligations d'État.
+Depuis le 30 déc. 2026, deux filtres lus en fin de semaine réduisent SSO et QLD, chacun de moitié : HYG sous sa moyenne 200 jours
+(crédit risqué en baisse), VWO en baisse sur 126 séances (pays émergents). Réglages : `RESERVE`, `CREDIT`, `EMERGENTS` dans
+`base_strategy.py`. Tests hors ligne : `test_base.py`.
 Il ne traite qu'en fin de mois, ou en fin de semaine si la tendance change ; les autres jours il ne fait rien.
 
 1. Copie `.env.example` en `.env` et mets-y tes clés **Paper** Alpaca.

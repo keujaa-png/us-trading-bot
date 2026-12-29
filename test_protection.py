@@ -102,6 +102,6 @@ if __name__ == "__main__":
     assert all(vu[x] == (0 if not a <= x < b else 800 if x >= e else 400) for x in jours), vu; print("ok épisode complet : 10 %, puis 20 % quand le S&P passe sous sa moyenne, puis tout vendu")
     # le code de lecture du S&P suit la même règle que Dual Momentum
     for dernier in (90.0, 110.0):
-        s200 = pd.DataFrame({k: [100.0] * 249 + [dernier] for k in ("SPY", "QQQ", "IEF", "SHY")}, index=pd.bdate_range("2026-01-02", periods=250)); bp.bot_base = types.SimpleNamespace(fetch_closes=lambda dc: s200)
+        s200 = pd.DataFrame({**{k: [100.0] * 259 + [dernier] for k in ("SPY", "QQQ", "IEF", "SHY")}, "HYG": np.arange(260.0), "VWO": np.arange(260.0)}, index=pd.bdate_range("2026-01-02", periods=260)); bp.bot_base = types.SimpleNamespace(fetch_closes=lambda dc: s200)
         assert bp.sp_en_baisse() == ("SSO" not in bp.bs.trend_weights(s200, s200.index[-1]))
     print("ok même tendance de fond que Dual Momentum")

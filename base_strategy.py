@@ -1,4 +1,9 @@
-"""Stratégie « base » sans marge : 50 % Dual Momentum sectoriel (1,0x) + 50 % tendance à levier SSO/QLD.
+"""Stratégie « base » sans marge : 80 % pour moitié Dual Momentum sectoriel (1,0x) et tendance à levier SSO/QLD, 10 % or, 10 % obligations.
+
+Trois règles limitent les pertes (choix de Jack, 30 déc. 2026) :
+- crédit : si HYG (obligations d'entreprises risquées) finit la semaine sous sa moyenne 200 jours, la moitié de SSO et QLD est vendue ;
+- émergents : si VWO (pays émergents) a baissé sur 126 séances, l'autre moitié est vendue ;
+- réserve : 10 % d'or (GLD) et 10 % d'obligations d'État (IEF) en permanence, pris sur tout le reste.
 
 Fonctions pures (aucun accès courtier) : à partir des clôtures journalières ajustées, elles renvoient
 les poids cibles en fraction du capital total. Utilisées par bot_base.py.
@@ -10,7 +15,8 @@ BOND = "IEF"
 CASH_SIGNAL = "SHY"   # référence « cash » pour les signaux (comme dans le backtest)
 CASH_HOLD = "BIL"     # ce qu'on détient réellement comme cash rémunéré
 TREND_POCKETS = [("SPY", "SSO"), ("QQQ", "QLD")]  # (indice 1x pour le signal, ETF 2x détenu)
-SIGNAL_TICKERS = OFFENSIVE + [BOND, CASH_SIGNAL, "SPY", "QQQ"]
+CREDIT, EMERGENTS = "HYG", "VWO"      # filtres du levier : signaux seulement, jamais achetés
+SIGNAL_TICKERS = OFFENSIVE + [BOND, CASH_SIGNAL, "SPY", "QQQ", CREDIT, EMERGENTS]
 HOLDABLE = OFFENSIVE + [BOND, CASH_HOLD, "SSO", "QLD"]
 
 TOP_N = 3
@@ -18,6 +24,8 @@ LOOKBACKS = [63, 126, 252]
 SMA_TREND = 200
 DM_SHARE = 0.5        # part du capital allouée au Dual Momentum
 TREND_SHARE = 0.5     # part du capital allouée à la tendance à levier
+RESERVE = {"GLD": 0.10, BOND: 0.10}      # gardé en permanence ; DM_SHARE et TREND_SHARE s'appliquent au reste
+EMERGENTS_JOURS = 126
 DM_LEVERAGE = 1.0     # levier sur les slots offensifs du Dual Momentum (1.0 = sans marge, 1.5 = marge)
 MIN_HISTORY = max(LOOKBACKS) + 1
 
@@ -52,16 +60,32 @@ def dm_weights(closes: pd.DataFrame, asof, leverage: float = DM_LEVERAGE) -> dic
     return w
 
 
-def trend_weights(closes: pd.DataFrame, asof) -> dict:
-    """Tendance à levier : ETF 2x si l'indice 1x est au-dessus de sa SMA200, sinon IEF ou cash."""
+def filtres(closes: pd.DataFrame, asof) -> dict:
+    """État des deux filtres du levier ; chacun commande la moitié de SSO et QLD."""
     c = closes.loc[:asof]
+    if len(c) < MIN_HISTORY:
+        raise ValueError(f"Historique insuffisant : {len(c)} jours < {MIN_HISTORY}")
+    return {"credit": bool(c[CREDIT].iloc[-1] > c[CREDIT].iloc[-SMA_TREND:].mean()),
+            "emergents": bool(c[EMERGENTS].iloc[-1] > c[EMERGENTS].iloc[-1 - EMERGENTS_JOURS])}
+
+
+def trend_weights(closes: pd.DataFrame, asof) -> dict:
+    """Tendance à levier : ETF 2x si l'indice 1x est au-dessus de sa SMA200, moitié moins par filtre en baisse ; le reste en IEF ou cash."""
+    c = closes.loc[:asof]
+    garde = sum(filtres(closes, asof).values()) / 2
     ief_better = (c[BOND].iloc[-1] / c[BOND].iloc[-127] - 1) > (c[CASH_SIGNAL].iloc[-1] / c[CASH_SIGNAL].iloc[-127] - 1)
     w = {}
     for base, lev in TREND_POCKETS:
         up = c[base].iloc[-1] > c[base].iloc[-SMA_TREND:].mean()
-        t = lev if up else (BOND if ief_better else CASH_HOLD)
-        w[t] = w.get(t, 0.0) + TREND_SHARE / len(TREND_POCKETS)
+        for t, part in ((lev, garde if up else 0.0), (BOND if ief_better else CASH_HOLD, 1 - garde if up else 1.0)):
+            if part:
+                w[t] = w.get(t, 0.0) + part * TREND_SHARE / len(TREND_POCKETS)
     return w
+
+
+def avec_reserve(w: dict) -> dict:
+    """Réduit tout pour faire place à l'or et aux obligations gardés en permanence."""
+    return merge({k: v * (1 - sum(RESERVE.values())) for k, v in w.items()}, RESERVE)
 
 
 def merge(*parts) -> dict:
@@ -99,11 +123,11 @@ def decide(closes: pd.DataFrame, today_is_week_end: bool, today_is_month_end: bo
     elif today_is_month_end:
         reason = "fin de mois"
     elif trend_changed:
-        reason = "changement d'état de la tendance"
+        reason = "changement de la tendance ou d'un filtre"
     else:
         reason = None
     return {
-        "targets": net_cash_against_margin(merge(dm, trend)), "dm": dm, "trend": trend, "rebalance": reason is not None, "reason": reason,
+        "targets": net_cash_against_margin(avec_reserve(merge(dm, trend))), "filtres": filtres(closes, week_asof), "dm": dm, "trend": trend, "rebalance": reason is not None, "reason": reason,
         "dm_asof": month_asof, "trend_asof": week_asof,
     }
 
