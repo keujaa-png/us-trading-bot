@@ -146,6 +146,7 @@ if __name__ == "__main__":
     import logging
     logging.disable(logging.CRITICAL)
     assert lanceur.ZONE_ACTIVE is True and bz.PART_CAPITAL == 1.0, "réglage choisi par Jack le 30 déc. 2026"
+    lanceur.SOIR_ACTIF = False      # l'achat du soir a ses propres tests : test_soir.py
     lanceur.ZONE_ACTIVE = False     # d'abord le mode « zone coupée »
     d = barres_simulees(); j0 = sorted(set(d.index.date))[-1]
     for h in ((4, 1), (9, 34), (15, 5), (15, 45)):      # zone coupée : Dual Momentum une seule fois à 15h50, rien d'autre

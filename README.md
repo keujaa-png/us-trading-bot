@@ -53,6 +53,13 @@ Il refuse de tourner si `PAPER_TRADING=false`.
 - `zone_strategy.py` : les calculs ; `test_zone.py` : les tests hors ligne ; `backtest_zone.py` : QQQ depuis 2016.
 - Résultats à tout moment : Actions → « Robots paper » → Run workflow → `rapport`.
 
+## Robot : achat du soir sur QQQ (paper, actif depuis le 30 déc. 2026)
+
+`bot_soir.py` : si QQQ finit dans les 20 % du bas de sa journée, achat à 15h59 et revente à l'ouverture suivante (~45 nuits par an).
+La revente est déposée chez Alpaca dès la clôture, elle part donc même si GitHub ne démarre pas le lendemain.
+Il engage 100 % du capital, emprunté pour la nuit (payant) et limité à 95 % du pouvoir d'achat. Pour le couper : `SOIR_ACTIF = False` dans `lanceur.py`.
+Tests hors ligne : `test_soir.py`. Il refuse aussi de tourner si `PAPER_TRADING=false`.
+
 ## Automatisation
 
 `lanceur.py` (workflow « Robots paper ») attend lui-même la bonne heure de New York et lance `bot_base.py`
