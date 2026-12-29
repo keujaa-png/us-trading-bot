@@ -16,6 +16,7 @@ from alpaca.data.enums import DataFeed
 from alpaca.trading.enums import OrderSide, OrderStatus
 
 NY = bz.NY
+FINI = types.SimpleNamespace(stdout="", stderr="", returncode=0)      # faux passage de bot_base.py, sans erreur
 
 
 def barres_simulees(n=25, seed=0):
@@ -99,7 +100,7 @@ def installer(d):
     bz.clients = lambda: (tc, dc)
     bz.datetime = FauxDatetime
     bz.time = types.SimpleNamespace(time=lambda: Horloge.t.timestamp(), sleep=lambda s: None)
-    lanceur.subprocess = types.SimpleNamespace(run=lambda *a, **k: tc.__dict__.setdefault("base", []).append(Horloge.t))
+    lanceur.subprocess = types.SimpleNamespace(run=lambda *a, **k: (tc.__dict__.setdefault("base", []).append(Horloge.t), FINI)[1])
     return tc
 
 
@@ -182,18 +183,15 @@ if __name__ == "__main__":
         if mm != 360 or not v:
             continue
         tc = installer(d2); etat = []
-        lanceur.subprocess = types.SimpleNamespace(run=lambda *a, **k: etat.append(tc.q)); journee(jj)
+        lanceur.subprocess = types.SimpleNamespace(run=lambda *a, **k: (etat.append(tc.q), FINI)[1]); journee(jj)
         fin = jj.weekday() == 4 or (jj + timedelta(days=1)).month != jj.month; vus.add(fin)
         assert (etat[0] == 0) == fin and tc.q == 0, (jj, etat)
     assert vus == {True, False}; print("ok QQQ soldé avant le rééquilibrage de Dual Momentum")
     # position impossible à solder : Dual Momentum passe quand même, et l'exécution finit en erreur
     jj = next(k[0] for k, v in ref2.items() if k[1] == 360 and v and k[0].weekday() == 4)
     tc = installer(d2); vrai = bz.ordre; bz.ordre = lambda tc_, q, a, t: False if a.startswith("fin") else vrai(tc_, q, a, t)
-    try:
-        journee(jj); raise AssertionError("aurait dû finir en erreur")
-    except SystemExit:
-        assert len(tc.base) == 1
-    bz.ordre = vrai; print("ok clôture ratée signalée, Dual Momentum non bloqué")
+    [h.setLevel(100) for h in logging.getLogger().handlers if h is not lanceur.ALERTES]; logging.disable(logging.NOTSET); journee(jj); logging.disable(logging.CRITICAL); bz.ordre = vrai
+    assert len(tc.base) == 1 and any("restée ouverte" in x for x in lanceur.ALERTES.lignes); print("ok clôture ratée signalée, Dual Momentum non bloqué")
     # reliquat de la veille soldé à 10h00
     tc = installer(d); tc.q = 40; h = datetime(j.year, j.month, j.day, 10, 0, tzinfo=NY); Horloge.t = h; bz.controle(h)
     assert "reliquat" in tc.ordres[0].client_order_id and tc.ordres[0].side == OrderSide.SELL; print("ok reliquat soldé")
@@ -203,7 +201,7 @@ if __name__ == "__main__":
     tc = installer(d); journee(date(2026, 3, 7)); assert not tc.ordres and not hasattr(tc, "base"); print("ok week-end")
     tc = installer(d); os.environ["GITHUB_OUTPUT"] = "/tmp/sortie"; open("/tmp/sortie", "w").close()
     journee(j, (6, 0), 330); assert "suite=oui" in open("/tmp/sortie").read()
-    journee(j, (11, 31), 330); assert open("/tmp/sortie").read().strip().endswith("suite=non") and tc.q == 0 and len(tc.base) == 1; print("ok relais entre deux exécutions")
+    journee(j, (11, 31), 330); assert open("/tmp/sortie").read().strip().endswith("suite=demain") and tc.q == 0 and len(tc.base) == 1; print("ok relais entre deux exécutions")
     for h in ((4, 1), (4, 29), (5, 0), (9, 50)):      # départ à toute heure : au plus 3 exécutions, toute la séance couverte
         tc = installer(d); n = 0; Horloge.t = datetime(j.year, j.month, j.day, *h, tzinfo=NY)
         while n < 10:

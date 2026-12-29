@@ -12,7 +12,7 @@ import bot_zone as bz
 import lanceur
 from alpaca.trading.enums import OrderSide, OrderStatus, QueryOrderStatus
 
-NY, H = bz.NY, tz.Horloge
+NY, H, FINI = bz.NY, tz.Horloge, tz.FINI
 
 
 class Compte(tz.FauxTC):
@@ -57,7 +57,7 @@ def installer(d):
     dc = tz.FauxDC(d); tc = Compte(dc); bz.clients = lambda: (tc, dc); bz.datetime = tz.FauxDatetime
     def dormir(s): H.t += timedelta(seconds=s)
     bz.time = types.SimpleNamespace(time=lambda: H.t.timestamp(), sleep=dormir)
-    lanceur.subprocess = types.SimpleNamespace(run=lambda *a, **k: tc.__dict__.setdefault("base", []).append((H.t, tc.q)))
+    lanceur.subprocess = types.SimpleNamespace(run=lambda *a, **k: (tc.__dict__.setdefault("base", []).append((H.t, tc.q)), FINI)[1])
     return tc
 
 

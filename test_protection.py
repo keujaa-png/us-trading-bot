@@ -12,7 +12,7 @@ import bot_zone as bz
 import lanceur
 from alpaca.trading.enums import OrderSide, OrderStatus
 
-NY, H = bz.NY, tz.Horloge
+NY, H, FINI = bz.NY, tz.Horloge, tz.FINI
 
 
 class Compte(ts.Compte):
@@ -41,7 +41,7 @@ def installer(d, vix):
     tc = ts.installer(d); c = Compte(tc.dc); bz.clients = lambda: (c, c.dc)
     vrai = c.dc.get_stock_latest_trade
     c.dc.get_stock_latest_trade = lambda r: {"VIXY": types.SimpleNamespace(price=c.pv)} if r is not None and r.symbol_or_symbols == "VIXY" else vrai(r)
-    lanceur.subprocess = types.SimpleNamespace(run=lambda *a, **k: c.__dict__.setdefault("base", []).append((H.t, c.q)))
+    lanceur.subprocess = types.SimpleNamespace(run=lambda *a, **k: (c.__dict__.setdefault("base", []).append((H.t, c.q)), FINI)[1])
     def lu(i):
         def f(nom):
             x = vix(H.t.astimezone(NY).date())

@@ -5,8 +5,9 @@ L'achat du soir (bot_soir.py) prend le relais entre la clôture et l'ouverture s
 La protection krach (bot_protection.py) achète VIXY quand le VIX dépasse le VIX3M.
 ZONE_ACTIVE, SOIR_ACTIF ou PROTECTION_ACTIVE = False coupe l'un d'eux sans toucher au reste.
 
-GitHub déclenche ses tâches planifiées avec plusieurs heures de retard. Ce script est donc lancé en avance
-(n'importe quand après 4h00 à New York), puis il attend lui-même les bonnes heures :
+GitHub déclenche ses tâches planifiées avec plusieurs heures de retard, parfois pas du tout. Ce script ne compte donc pas dessus :
+il attend lui-même la prochaine séance, et chaque exécution lance la suivante, jour et nuit. La planification ne sert qu'à relancer
+la chaîne si elle casse. Rendez-vous d'une séance (heure de New York) :
     9h33                    : vérifie que l'achat de la veille au soir est revendu
     10h00, 10h30 ... 15h30 : contrôle de la zone de bruit (QQQ)
     10 min avant la clôture : Dual Momentum (bot_base.py)
@@ -15,18 +16,22 @@ GitHub déclenche ses tâches planifiées avec plusieurs heures de retard. Ce sc
                               pour laisser tout le pouvoir d'achat au rééquilibrage de Dual Momentum)
     15h58 et 30 s           : protection krach, si l'alerte a changé
     15h59                   : achat du soir si QQQ finit près de son plus bas
-Il s'arrête au bout de --max minutes et écrit suite=oui si la séance n'est pas finie.
+Il s'arrête au bout de --max minutes et écrit suite=oui (séance à continuer ou à attendre) ou suite=demain (séance finie).
+Toute erreur, tout rendez-vous manqué et toute position anormale en fin de séance va dans alertes.md, que robots.yml publie en « issue ».
 Les jours de clôture anticipée, la zone de bruit ne trade pas ; les autres suivent l'heure de clôture.
 """
 import logging
 import os
+import re
 import subprocess
 import sys
 import time
 from datetime import datetime, timedelta
 
-from alpaca.trading.requests import GetCalendarRequest
+from alpaca.trading.enums import QueryOrderStatus
+from alpaca.trading.requests import GetCalendarRequest, GetOrdersRequest
 
+import base_strategy as bs
 import bot_protection
 import bot_soir
 import bot_zone as bz
@@ -36,6 +41,51 @@ ZONE_ACTIVE = True                     # False pour couper la zone de bruit (QQQ
 SOIR_ACTIF = True                      # False pour couper l'achat du soir (QQQ)
 PROTECTION_ACTIVE = True               # False pour couper la protection krach (VIXY)
 TOLERANCE = timedelta(minutes=8)       # au-delà, un rendez-vous manqué est abandonné
+MARGE = timedelta(minutes=22)          # pas de relais si un rendez-vous approche : GitHub met parfois plusieurs minutes à démarrer
+
+
+class Alertes(logging.Handler):
+    """Garde toutes les erreurs signalées par les robots."""
+    def __init__(self):
+        super().__init__(logging.ERROR)
+        self.lignes = []
+
+    def emit(self, r):
+        self.lignes.append(f"{datetime.now(bz.NY):%d/%m %H:%M} NY, {r.name} : {r.getMessage()}")
+
+
+ALERTES = Alertes()
+
+
+def base(prevu=None):
+    """Dual Momentum + tendance, dans son propre processus ; ses erreurs sont remontées ici."""
+    p = subprocess.run([sys.executable, "bot_base.py"], check=False, capture_output=True, text=True)
+    texte = p.stdout + p.stderr
+    print(texte, flush=True)
+    pb = [x.split("|")[-1].strip() for x in texte.splitlines() if re.search(r"\| (ERROR|CRITICAL) \||non exécuté|insuffisant", x)]
+    if p.returncode or pb:
+        log.error("Dual Momentum : " + (" / ".join(pb) or f"arrêt avec le code {p.returncode}"))
+
+
+def controle_final():
+    """Après la clôture : le compte ressemble-t-il à ce que les stratégies prévoient ?"""
+    tc, _ = bz.clients()
+    capital = float(tc.get_account().equity)
+    part = {p.symbol: float(p.market_value) / capital for p in tc.get_all_positions()}
+    socle = sum(v for k, v in part.items() if k in bs.HOLDABLE)
+    if not 0.80 <= socle <= 1.20:
+        log.error(f"Dual Momentum + tendance pèse {socle:.0%} du compte au lieu d'environ 100 %.")
+    q = part.get(bz.SYMBOLE, 0.0)
+    if q < 0 or q > 1.10:
+        log.error(f"Position {bz.SYMBOLE} anormale après la clôture : {q:.0%} du compte.")
+    elif q > 0 and not tc.get_orders(GetOrdersRequest(status=QueryOrderStatus.OPEN, symbols=[bz.SYMBOLE])):
+        log.error(f"{bz.SYMBOLE} gardé cette nuit ({q:.0%} du compte) sans revente déposée pour l'ouverture.")
+    if part.get(bot_protection.SYMBOLE, 0.0) > 0.20:
+        log.error(f"{bot_protection.SYMBOLE} pèse {part[bot_protection.SYMBOLE]:.0%} du compte au lieu de 10 %.")
+    inconnus = sorted(set(part) - set(bs.HOLDABLE) - {bz.SYMBOLE, bot_protection.SYMBOLE})
+    if inconnus:
+        log.error(f"Positions qui n'appartiennent à aucune stratégie : {', '.join(inconnus)}.")
+    log.info("Compte après la clôture : " + (", ".join(f"{k} {v:.0%}" for k, v in sorted(part.items())) or "vide"))
 
 
 def fin_de_periode(jour, seances: list) -> bool:
@@ -46,7 +96,7 @@ def fin_de_periode(jour, seances: list) -> bool:
 
 def programme(ouverture: datetime, fermeture: datetime, reequilibrage: bool = False) -> list:
     """[(heure, nom, fonction)] de la séance."""
-    p = [(fermeture - timedelta(minutes=10), "base", lambda t: subprocess.run([sys.executable, "bot_base.py"], check=False))]
+    p = [(fermeture - timedelta(minutes=10), "base", base)]
     if ZONE_ACTIVE and (fermeture - ouverture) >= timedelta(hours=6, minutes=30):
         for m in bz.zs.CONTROLES:
             p.append((ouverture + timedelta(minutes=m), "zone", bz.controle))
@@ -61,42 +111,46 @@ def programme(ouverture: datetime, fermeture: datetime, reequilibrage: bool = Fa
     return sorted(p, key=lambda x: x[0])
 
 
-def suite(valeur: str):
+def suite(valeur: str, quand: datetime | None = None):
+    """Transmis à l'exécution suivante ; `reprise` lui dit ce qui est déjà fait."""
     if os.getenv("GITHUB_OUTPUT"):
         with open(os.environ["GITHUB_OUTPUT"], "a") as f:
-            f.write(f"suite={valeur}\n")
+            f.write((f"reprise={quand.isoformat(timespec='seconds')}\n" if quand else "") + f"suite={valeur}\n")
 
 
-def principal(max_minutes: int, maintenant=lambda: datetime.now(bz.NY), dormir=time.sleep):
+def principal(max_minutes: int, maintenant=lambda: datetime.now(bz.NY), dormir=time.sleep, reprise: str = ""):
+    ALERTES.lignes.clear()
+    if ALERTES not in logging.getLogger().handlers:
+        logging.getLogger().addHandler(ALERTES)
     tc, _ = bz.clients()
     debut = maintenant()
-    calendrier = tc.get_calendar(GetCalendarRequest(start=debut.date(), end=debut.date() + timedelta(days=10)))
-    jour = [c for c in calendrier if c.date == debut.date()]
-    if not jour:
-        log.info("Pas de séance aujourd'hui.")
-        return suite("non")
-    ouv, ferm = (t if t.tzinfo else t.replace(tzinfo=bz.NY) for t in (jour[0].open, jour[0].close))
-    if debut < debut.replace(hour=4, minute=0, second=0, microsecond=0) or debut >= ferm:
-        log.info(f"Hors séance ({debut:%H:%M} à New York).")
-        return suite("non")
     limite = debut + timedelta(minutes=max_minutes)
-    log.info(f"Séance du {debut:%Y-%m-%d}, clôture à {ferm:%H:%M}.")
-    echec = False
-    for heure, nom, action in programme(ouv, ferm, fin_de_periode(debut.date(), [c.date for c in calendrier])):
-        if maintenant() > heure + TOLERANCE:
-            log.info(f"{heure:%H:%M} {nom} : dépassé, ignoré.")
+    seances = [(c.date, *(t if t.tzinfo else t.replace(tzinfo=bz.NY) for t in (c.open, c.close)))
+               for c in tc.get_calendar(GetCalendarRequest(start=debut.date(), end=debut.date() + timedelta(days=14)))]
+    jour, ouv, ferm = next(s for s in seances if s[2] > debut)      # séance en cours, sinon la prochaine
+    log.info(f"Séance du {jour:%d/%m/%Y}, de {ouv:%H:%M} à {ferm:%H:%M} (New York).")
+    fait = datetime.fromisoformat(reprise) if reprise else ouv - timedelta(days=1)      # avant cette heure, l'exécution précédente s'en est chargée
+    echec, manques = False, []
+    for heure, nom, action in programme(ouv, ferm, fin_de_periode(jour, [s[0] for s in seances])):
+        if heure <= fait:
             continue
-        if heure > limite:
+        if maintenant() > heure + TOLERANCE:
+            manques.append(f"{heure:%H:%M} {nom}")
+            continue
+        if manques:
+            log.error("Rendez-vous manqués (robot démarré trop tard ?) : " + ", ".join(manques))
+            manques = []
+        if heure > limite and heure - maintenant() >= MARGE:      # sinon on continue : la fin de séance se fait d'une traite
             # Attendre avant de passer le relais, sinon les exécutions s'enchaînent sans fin en quelques secondes.
-            attente = (min(limite, heure - timedelta(minutes=10)) - maintenant()).total_seconds()
+            attente = (min(limite, heure - MARGE) - maintenant()).total_seconds()
             if attente > 0:
-                log.info(f"Rien avant {heure:%H:%M} : attente de {attente / 60:.0f} min avant le relais.")
+                log.info(f"Rien avant {heure:%d/%m %H:%M} : attente de {attente / 60:.0f} min avant le relais.")
                 dormir(attente)
-            log.info(f"Relais passé à l'exécution suivante avant {heure:%H:%M}.")
-            return suite("oui")
+            log.info(f"Relais passé à l'exécution suivante avant {heure:%d/%m %H:%M}.")
+            return suite("oui", maintenant())
         attente = (heure - maintenant()).total_seconds()
         if attente > 0:
-            log.info(f"Prochain rendez-vous : {heure:%H:%M} ({nom}).")
+            log.info(f"Prochain rendez-vous : {heure:%d/%m %H:%M} ({nom}).")
             dormir(attente)
         try:
             action(heure)
@@ -105,16 +159,37 @@ def principal(max_minutes: int, maintenant=lambda: datetime.now(bz.NY), dormir=t
             echec = True
         except Exception:
             log.exception(f"{heure:%H:%M} {nom} : erreur, on continue.")
+    if manques:
+        log.error("Rendez-vous manqués (robot démarré trop tard ?) : " + ", ".join(manques))
+    if echec:
+        log.error("La position QQQ est restée ouverte après la clôture.")
+    attente = (ferm + timedelta(seconds=60) - maintenant()).total_seconds()
+    if attente > 0:
+        dormir(attente)
     log.info("Séance terminée.")
+    for verification in (controle_final, lambda: resumer()):
+        try:
+            verification()
+        except Exception:
+            log.exception("Contrôle de fin de séance impossible.")
+    suite("demain", maintenant())
+
+
+def resumer():
     resume = "\n".join([bz.rapport()] * ZONE_ACTIVE + [bot_soir.rapport()] * SOIR_ACTIF + [bot_protection.rapport()] * PROTECTION_ACTIVE)
     log.info(resume)
     if os.getenv("GITHUB_STEP_SUMMARY"):
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
             f.write("### Robots (paper)\n" + resume.replace("\n", "  \n") + "\n")
-    suite("non")
-    if echec:
-        sys.exit("La position QQQ est restée ouverte après la clôture.")      # exécution en rouge sur GitHub
 
 
 if __name__ == "__main__":
-    principal(int(sys.argv[sys.argv.index("--max") + 1]) if "--max" in sys.argv else 330)
+    try:
+        principal(int(sys.argv[sys.argv.index("--max") + 1]) if "--max" in sys.argv else 300, reprise=os.getenv("REPRISE", ""))
+    except Exception:
+        log.exception("Le lanceur s'est arrêté.")
+        sys.exit(1)
+    finally:
+        if ALERTES.lignes:
+            with open("alertes.md", "w") as f:
+                f.write("".join(f"- {x}\n" for x in ALERTES.lignes))

@@ -69,10 +69,13 @@ Tests hors ligne : `test_protection.py`. Elle refuse aussi de tourner si `PAPER_
 
 ## Automatisation
 
-`lanceur.py` (workflow « Robots paper ») attend lui-même la bonne heure de New York et lance `bot_base.py`
-(Dual Momentum + tendance) 10 minutes avant la clôture.
-Il ne démarre tout seul que si le dépôt est public (les minutes y sont gratuites). Les clés restent dans les secrets.
+`lanceur.py` (workflow « Robots paper ») attend la bonne heure de New York et lance chaque robot. GitHub oubliant souvent ses
+déclenchements planifiés, chaque exécution lance la suivante, jour et nuit ; la planification ne sert qu'à relancer la chaîne si elle casse.
+Il ne démarre que si le dépôt est public (les minutes y sont gratuites). Les clés restent dans les secrets.
 Pour tout arrêter : Actions → « Robots paper » → menu « … » → Disable workflow.
+
+**Alertes.** Ordre refusé, rendez-vous manqué, VIX illisible, plantage, position anormale après la clôture : une issue
+« Alerte robots <date> » s'ouvre toute seule. Essai : Run workflow → `test-alerte`. Tests hors ligne : `test_alertes.py`.
 
 ## Robot : stratégie « base » (paper trading par défaut)
 
