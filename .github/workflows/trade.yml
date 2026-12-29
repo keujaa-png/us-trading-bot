@@ -1,12 +1,8 @@
 name: Run US Trading Bot
 
 on:
-  schedule:
-    # Déclenché à 15h21 New York : 19:21 UTC en été (EDT), 20:21 UTC en hiver (EST).
-    # Le script ignore le déclenchement qui tombe hors de l'heure 15h NY,
-    # puis attend 15h50 avant d'exécuter (absorbe les retards des crons GitHub).
-    - cron: '21 19 * * 1-5'
-    - cron: '21 20 * * 1-5'
+  # Plus de planification ici : lanceur.py (robots.yml) exécute ce robot 10 min avant chaque clôture.
+  # Les anciens déclenchements arrivaient avec plusieurs heures de retard, ou deux à la fois.
   workflow_dispatch:
     inputs:
       mode:

@@ -24,8 +24,8 @@ from alpaca.data.historical import StockHistoricalDataClient
 from alpaca.data.requests import StockBarsRequest, StockLatestTradeRequest
 from alpaca.data.timeframe import TimeFrame
 from alpaca.trading.client import TradingClient
-from alpaca.trading.enums import OrderSide, OrderStatus, TimeInForce
-from alpaca.trading.requests import GetCalendarRequest, MarketOrderRequest
+from alpaca.trading.enums import OrderSide, OrderStatus, QueryOrderStatus, TimeInForce
+from alpaca.trading.requests import GetCalendarRequest, GetOrdersRequest, MarketOrderRequest
 
 import base_strategy as bs
 
@@ -80,6 +80,18 @@ def period_end_flags(tc: TradingClient):
     days = [c.date for c in cal if c.date > today]
     nxt = days[0]
     return nxt.isocalendar()[:2] != today.isocalendar()[:2], nxt.month != today.month
+
+
+def already_traded_today(tc: TradingClient) -> bool:
+    """Un autre passage a-t-il déjà traité aujourd'hui ? (le 3 déc. 2026, deux passages simultanés ont tout acheté en double)"""
+    start = datetime.now(NY).replace(hour=0, minute=0, second=0, microsecond=0)
+    orders = tc.get_orders(GetOrdersRequest(status=QueryOrderStatus.ALL, after=start, limit=500))
+    return any(o.symbol in bs.HOLDABLE and o.status not in (OrderStatus.REJECTED, OrderStatus.CANCELED) for o in orders)
+
+
+def order_id(symbol: str, side: OrderSide) -> str:
+    """Identifiant unique par jour, titre et sens : Alpaca refuse le second ordre si deux passages se croisent."""
+    return f"base-{datetime.now(NY):%Y%m%d-%H}-{symbol}-{side.value}"
 
 
 def wait_for_window() -> bool:
@@ -140,6 +152,9 @@ def run(check_window=False, dry_run=False, force=False):
     log.info(f"Rééquilibrage ({d['reason']}) | capital ${equity:,.2f} | ordres prévus : {orders or 'aucun'}")
     if dry_run or not orders:
         return
+    if not force and already_traded_today(tc):
+        log.info("Ordres déjà passés aujourd'hui par une autre exécution : rien à refaire.")
+        return
 
     done = []
     for sym, amount in orders:  # ventes d'abord (montants négatifs), puis achats
@@ -147,14 +162,16 @@ def run(check_window=False, dry_run=False, force=False):
             if sym not in d["targets"]:
                 order = tc.close_position(sym)
             else:
-                order = tc.submit_order(MarketOrderRequest(symbol=sym, notional=abs(amount), side=OrderSide.SELL, time_in_force=TimeInForce.DAY))
+                order = tc.submit_order(MarketOrderRequest(symbol=sym, notional=abs(amount), side=OrderSide.SELL, time_in_force=TimeInForce.DAY,
+                                                           client_order_id=order_id(sym, OrderSide.SELL)))
         else:
             bp = float(tc.get_account().buying_power)
             amount = round(min(amount, bp * 0.98), 2)
             if amount < 10:
                 log.warning(f"Pouvoir d'achat insuffisant pour {sym}.")
                 continue
-            order = tc.submit_order(MarketOrderRequest(symbol=sym, notional=amount, side=OrderSide.BUY, time_in_force=TimeInForce.DAY))
+            order = tc.submit_order(MarketOrderRequest(symbol=sym, notional=amount, side=OrderSide.BUY, time_in_force=TimeInForce.DAY,
+                                                       client_order_id=order_id(sym, OrderSide.BUY)))
         filled = wait_for_fill(tc, order.id)
         done.append(f"{sym} {amount:+,.0f}$ ({filled.status.value})")
         log.info(f"Ordre {done[-1]}")

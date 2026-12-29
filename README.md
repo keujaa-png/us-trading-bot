@@ -39,6 +39,23 @@ Le dossier `quantconnect/` contient les algorithmes à coller dans un projet Qua
 
 Le robot `bot.py` n'exécute que la stratégie RSI(2) d'origine ; il n'est branché sur aucune de ces autres stratégies.
 
+## Robot : zone de bruit sur QQQ (paper uniquement)
+
+`bot_zone.py` applique la stratégie publiée par Zarattini, Aziz et Barbon (2024) : toutes les 30 minutes de 10h00 à 15h30,
+achat si QQQ sort par le haut de son amplitude moyenne des 14 dernières séances, vente à découvert s'il en sort par le bas,
+sortie si le prix revient, et toujours avant la clôture. Il engage 50 % du capital par trade, sans levier.
+Il refuse de tourner si `PAPER_TRADING=false`.
+
+- `zone_strategy.py` : les calculs ; `test_zone.py` : les tests hors ligne ; `backtest_zone.py` : QQQ depuis 2016.
+- Résultats à tout moment : Actions → « Robots paper » → Run workflow → `rapport`.
+
+## Automatisation des deux robots
+
+`lanceur.py` (workflow « Robots paper ») attend lui-même les bonnes heures de New York et fait tourner les deux robots :
+la zone de bruit toutes les 30 minutes, le Dual Momentum 10 minutes avant la clôture.
+Il ne démarre tout seul que si le dépôt est public (les minutes y sont gratuites). Les clés restent dans les secrets.
+Pour tout arrêter : Actions → « Robots paper » → menu « … » → Disable workflow.
+
 ## Robot : stratégie « base » (paper trading par défaut)
 
 `bot_base.py` exécute 50 % Dual Momentum sectoriel (sans marge) + 50 % tendance à levier SSO/QLD.
@@ -52,12 +69,6 @@ Il ne traite qu'en fin de mois, ou en fin de semaine si la tendance change ; les
 La marge est désactivée (`DM_LEVERAGE = 1.0` dans `base_strategy.py`) : l'exposition totale ne dépasse jamais 100 %.
 Pour la réactiver, mets `DM_LEVERAGE = 1.5` (Alpaca exige alors au moins 2 000 $ de capital).
 L'ancien `bot.py` (stratégie RSI(2), écartée) n'est plus utilisé.
-
-## Automatisation (GitHub Actions, dépôt privé)
-
-Ajoute les secrets `ALPACA_API_KEY`, `ALPACA_SECRET_KEY`, `PAPER_TRADING` (`true`) et
-`DISCORD_WEBHOOK_URL` dans Settings → Secrets and variables → Actions.
-Le workflow se déclenche à 15h20 New York chaque jour de bourse et le script attend 15h50 pour exécuter.
 
 ## Règles de l'ancienne stratégie RSI(2)
 

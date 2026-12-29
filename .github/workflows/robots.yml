@@ -1,0 +1,55 @@
+name: Robots paper
+# Fait tourner les deux robots pendant la séance de New York (voir lanceur.py).
+# GitHub retarde ses déclenchements de plusieurs heures : on en demande un toutes les 30 min, le premier qui arrive
+# après 4h00 à New York attend lui-même les bonnes heures, les autres s'arrêtent aussitôt.
+# Ne démarre tout seul que si le dépôt est PUBLIC : une séance dure 6 h, ce qui épuiserait en quelques jours
+# les minutes gratuites d'un dépôt privé.
+on:
+  schedule:
+    - cron: "11,41 * * * 1-5"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "seance = lance la séance ; verifier = test sans ordre ; backtest = QQQ depuis 2016 ; rapport = résultats"
+        type: choice
+        options: [verifier, seance, backtest, rapport]
+        default: verifier
+permissions:
+  contents: read
+  actions: write      # pour lancer l'exécution suivante
+concurrency:
+  group: robots-${{ (inputs.mode == 'verifier' || inputs.mode == 'backtest' || inputs.mode == 'rapport') && github.run_id || 'seance' }}
+  cancel-in-progress: false
+jobs:
+  robots:
+    if: ${{ github.repository_visibility == 'public' || (github.event_name == 'workflow_dispatch' && inputs.mode != 'seance') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    env:
+      ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
+      ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+      PAPER_TRADING: "true"
+      DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -q "alpaca-py>=0.35.0" "pandas>=2.2.0" "numpy>=1.26.0" python-dotenv requests tzdata
+      - if: ${{ inputs.mode == 'verifier' }}
+        run: python bot_zone.py --verifier
+      - if: ${{ inputs.mode == 'backtest' }}
+        run: python backtest_zone.py 2016
+      - if: ${{ inputs.mode == 'rapport' }}
+        run: python bot_zone.py --rapport
+      - id: seance
+        if: ${{ github.event_name == 'schedule' || inputs.mode == 'seance' }}
+        run: python lanceur.py --max 330
+      - name: Relais
+        if: ${{ steps.seance.outputs.suite == 'oui' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh workflow run robots.yml --ref main -f mode=seance

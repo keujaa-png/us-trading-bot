@@ -1,0 +1,278 @@
+"""Robot Alpaca « zone de bruit » sur QQQ. PAPER UNIQUEMENT : ce fichier refuse de tourner en argent réel.
+
+    python bot_zone.py --verifier     # connexion, données et niveaux de la dernière séance ; n'envoie RIEN
+    python bot_zone.py --controle     # un contrôle maintenant (appelé par lanceur.py à 10h00, 10h30, ... 15h30)
+    python bot_zone.py --cloture      # solde la position QQQ (appelé à 15h58)
+    python bot_zone.py --rapport      # résultats depuis le début, à partir des ordres du compte
+
+La position est relue sur le compte à chaque passage : rien à sauvegarder entre deux exécutions.
+Chaque ordre porte un identifiant unique (zone-date-heure-action) : Alpaca refuse le doublon si deux passages se croisent.
+"""
+import logging
+import os
+import sys
+import time
+from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
+
+import numpy as np
+import pandas as pd
+from dotenv import load_dotenv
+
+from alpaca.common.exceptions import APIError
+from alpaca.data.enums import Adjustment, DataFeed
+from alpaca.data.historical import StockHistoricalDataClient
+from alpaca.data.requests import StockBarsRequest, StockLatestTradeRequest
+from alpaca.data.timeframe import TimeFrame
+from alpaca.trading.client import TradingClient
+from alpaca.trading.enums import OrderSide, OrderStatus, QueryOrderStatus, TimeInForce
+from alpaca.trading.requests import GetOrdersRequest, MarketOrderRequest
+
+import zone_strategy as zs
+
+SYMBOLE = "QQQ"
+PART_CAPITAL = 0.50              # montant engagé par trade, en part du capital du compte (sans levier)
+RETARD_SIP = timedelta(minutes=16)   # l'offre gratuite d'Alpaca exclut les 15 dernières minutes du flux complet
+NY = ZoneInfo("America/New_York")
+FINAL = {OrderStatus.FILLED, OrderStatus.CANCELED, OrderStatus.REJECTED, OrderStatus.EXPIRED}
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(levelname)s | %(message)s")
+log = logging.getLogger("ZoneBot")
+
+
+def clients():
+    load_dotenv()
+    if os.getenv("PAPER_TRADING", "true").strip().lower() == "false":
+        sys.exit("PAPER_TRADING=false : ce robot est en test et ne tourne qu'en paper. Arrêt.")
+    cle, secret = os.environ["ALPACA_API_KEY"], os.environ["ALPACA_SECRET_KEY"]
+    return TradingClient(cle, secret, paper=True), StockHistoricalDataClient(cle, secret)
+
+
+def minutes(dc, debut: datetime, fin: datetime, flux: DataFeed) -> pd.DataFrame:
+    """Barres d'une minute de la séance officielle, avec le jour et la minute depuis 9h30."""
+    vide = pd.DataFrame(columns=["open", "high", "low", "close", "volume", "jour", "minute"])
+    if fin <= debut:
+        return vide
+    d = dc.get_stock_bars(StockBarsRequest(symbol_or_symbols=SYMBOLE, timeframe=TimeFrame.Minute, start=debut, end=fin,
+                                           adjustment=Adjustment.ALL, feed=flux)).df
+    if d.empty:
+        return vide
+    d = d.xs(SYMBOLE, level=0)
+    t = d.index.tz_convert(NY)
+    d = d.assign(jour=t.date, minute=t.hour * 60 + t.minute - 570)
+    return d[(d.minute >= 0) & (d.minute < zs.MINUTES)][vide.columns]
+
+
+def seances_passees(dc, aujourdhui) -> tuple[list, float]:
+    """Séances complètes précédentes et clôture de la veille."""
+    fin = datetime.combine(aujourdhui, datetime.min.time(), NY)
+    d = minutes(dc, fin - timedelta(days=35), fin, DataFeed.SIP)
+    out = [zs.seance(g.set_index("minute")) for _, g in d.groupby("jour")]
+    veille = d[d.jour == d.jour.max()]
+    return [s for s in out if s], float(veille.close.iloc[-1])
+
+
+def barres_du_jour(dc, maintenant: datetime) -> pd.DataFrame:
+    """Flux complet jusqu'à il y a 16 min, puis flux IEX (temps réel gratuit) dont on remet le volume à l'échelle."""
+    ouverture = maintenant.replace(hour=9, minute=30, second=0, microsecond=0)
+    coupe = (maintenant - RETARD_SIP).replace(second=0, microsecond=0)
+    sip = minutes(dc, ouverture, coupe - timedelta(seconds=1), DataFeed.SIP).set_index("minute")
+    iex = minutes(dc, ouverture, maintenant, DataFeed.IEX).set_index("minute")
+    if sip.empty:
+        raise RuntimeError("Pas encore de barres complètes pour la séance du jour.")
+    commun = iex.index.intersection(sip.index)
+    ratio = sip.volume[commun].sum() / max(iex.volume[commun].sum(), 1) if len(commun) else 1.0
+    recent = iex[iex.index > sip.index.max()].copy()
+    recent["volume"] = recent["volume"] * ratio
+    return pd.concat([sip, recent]).sort_index()
+
+
+def dernier_prix(dc, barres: pd.DataFrame, maintenant: datetime) -> float:
+    t = dc.get_stock_latest_trade(StockLatestTradeRequest(symbol_or_symbols=SYMBOLE, feed=DataFeed.IEX))[SYMBOLE]
+    age = (maintenant - t.timestamp).total_seconds()
+    if age <= 90:
+        return float(t.price)
+    log.warning(f"Dernier échange IEX vieux de {age:.0f} s : utilisation de la dernière barre.")
+    return float(barres.close.iloc[-1])
+
+
+def niveaux(dc, maintenant: datetime, minute: int) -> dict:
+    passees, veille = seances_passees(dc, maintenant.date())
+    b = barres_du_jour(dc, maintenant)
+    b = b[b.index < minute]
+    if 0 not in b.index:
+        raise RuntimeError("La barre de 9h30 manque : aucun trade.")
+    haut, bas = zs.bornes(passees, float(b.open.loc[0]), veille, minute)
+    return {"haut": haut, "bas": bas, "vwap": zs.vwap(b), "barres": b}
+
+
+def position_qqq(tc) -> int:
+    for p in tc.get_all_positions():
+        if p.symbol == SYMBOLE:
+            return int(round(float(p.qty)))
+    return 0
+
+
+def attendre(tc, ident, delai: int = 45):
+    fin = time.time() + delai
+    o = tc.get_order_by_id(ident)
+    while o.status not in FINAL and time.time() < fin:
+        time.sleep(1)
+        o = tc.get_order_by_id(ident)
+    return o
+
+
+def ordre(tc, quantite: int, action: str, maintenant: datetime) -> bool:
+    """quantite signée. Renvoie True si l'ordre est exécuté."""
+    ident = f"zone-{maintenant:%Y%m%d-%H%M}-{action}"
+    try:
+        o = tc.submit_order(MarketOrderRequest(
+            symbol=SYMBOLE, qty=abs(quantite), side=OrderSide.BUY if quantite > 0 else OrderSide.SELL,
+            time_in_force=TimeInForce.DAY, client_order_id=ident))
+    except APIError as e:
+        if "client_order_id" in str(e):
+            log.warning(f"{ident} déjà envoyé par un autre passage : rien à refaire.")
+        else:
+            log.error(f"Ordre {ident} refusé : {e}")
+        return False
+    o = attendre(tc, o.id)
+    if o.status == OrderStatus.FILLED:
+        log.info(f"{ident} : {quantite:+d} {SYMBOLE} à {float(o.filled_avg_price):.2f}")
+        return True
+    log.error(f"{ident} non exécuté (statut {o.status}).")
+    return False
+
+
+def controle(prevu: datetime | None = None):
+    """Un contrôle. `prevu` = heure théorique ; les niveaux sont ceux de cette minute."""
+    tc, dc = clients()
+    if not tc.get_clock().is_open:
+        log.info("Marché fermé : aucune action.")
+        return
+    maintenant = datetime.now(NY)
+    prevu = prevu or maintenant
+    minute = prevu.hour * 60 + prevu.minute - 570
+    minute = minute // 30 * 30
+    if minute not in zs.CONTROLES:
+        log.info("Hors des heures de contrôle (10h00 à 15h30) : aucune action.")
+        return
+    n = niveaux(dc, maintenant, minute)
+    prix = dernier_prix(dc, n["barres"], maintenant)
+    qte = position_qqq(tc)
+    if qte and minute == zs.CONTROLES[0]:        # la stratégie ne garde rien la nuit : reliquat d'une clôture manquée
+        log.warning(f"Position {qte:+d} restée ouverte depuis une séance précédente : soldée d'abord.")
+        if not ordre(tc, -qte, "reliquat", maintenant):
+            return
+        qte = 0
+    avant = int(np.sign(qte))
+    cible = zs.decider(avant, prix, n["haut"], n["bas"], n["vwap"])
+    log.info(f"{SYMBOLE} {prix:.2f} | zone {n['bas']:.2f} - {n['haut']:.2f} | VWAP {n['vwap']:.2f} | position {avant:+d} -> {cible:+d}")
+    if cible == avant:
+        return
+    h = prevu.replace(minute=(570 + minute) % 60, hour=(570 + minute) // 60)
+    if qte and not ordre(tc, -qte, "sortie", h):
+        return
+    if cible:
+        for _ in range(20):          # la sortie doit être visible sur le compte avant d'ouvrir l'autre sens
+            if position_qqq(tc) == 0:
+                break
+            time.sleep(1)
+        else:
+            log.error("La position précédente n'est pas soldée : pas de nouvelle entrée.")
+            return
+        compte = tc.get_account()
+        montant = min(float(compte.equity) * PART_CAPITAL, float(compte.buying_power) * 0.95)
+        nb = int(montant // prix)
+        if nb < 1:
+            log.warning("Pouvoir d'achat insuffisant : pas d'entrée.")
+            return
+        ordre(tc, cible * nb, "achat" if cible > 0 else "vente", h)
+
+
+def cloture():
+    tc, _ = clients()
+    if not tc.get_clock().is_open:
+        log.info("Marché fermé : aucune action.")
+        return
+    for essai in range(3):
+        qte = position_qqq(tc)
+        if qte == 0:
+            log.info("Aucune position QQQ : journée terminée à plat.")
+            return
+        ordre(tc, -qte, f"fin{essai}", datetime.now(NY))
+        time.sleep(2)
+    if position_qqq(tc):
+        log.error("ATTENTION : la position QQQ n'a pas pu être soldée avant la clôture.")
+        sys.exit(1)
+
+
+def rapport() -> str:
+    tc, _ = clients()
+    ordres, jusqua = [], None
+    while True:
+        lot = tc.get_orders(GetOrdersRequest(status=QueryOrderStatus.CLOSED, limit=500, symbols=[SYMBOLE], until=jusqua))
+        ordres += lot
+        if len(lot) < 500:
+            break
+        jusqua = lot[-1].submitted_at
+    lignes = {}
+    for o in {o.id: o for o in ordres}.values():
+        if (o.client_order_id or "").startswith("zone-") and float(o.filled_qty or 0) > 0:
+            v = float(o.filled_qty) * float(o.filled_avg_price)
+            j = lignes.setdefault(o.filled_at.astimezone(NY).date(), [0.0, 0.0, 0])
+            j[0] += v if o.side == OrderSide.SELL else -v
+            j[1] = max(j[1], v)
+            j[2] += 1
+    if not lignes:
+        return "Aucun trade pour l'instant."
+    r = pd.Series({j: x[0] / x[1] for j, x in sorted(lignes.items())})
+    eq = (1 + r).cumprod()
+    txt = [f"{len(r)} jours tradés, du {r.index[0]} au {r.index[-1]}",
+           f"Résultat cumulé : {eq.iloc[-1] - 1:+.2%} du montant engagé | jours gagnants {(r > 0).mean():.0%}",
+           f"Perte maximale : {(1 - eq / eq.cummax().clip(lower=1)).max():.2%} | dernier jour {r.iloc[-1]:+.2%}"]
+    return "\n".join(txt)
+
+
+def verifier():
+    """Test à blanc : rejoue la dernière séance complète avec les données d'Alpaca."""
+    tc, dc = clients()
+    compte = tc.get_account()
+    log.info(f"Compte paper {compte.status.value} | marge x{compte.multiplier} | vente à découvert {'oui' if compte.shorting_enabled else 'NON'}")
+    log.info("Positions : " + (", ".join(f"{p.symbol} {float(p.market_value) / float(compte.equity):.0%}" for p in tc.get_all_positions()) or "aucune")
+             + " (en part du capital)")
+    actif = tc.get_asset(SYMBOLE)
+    log.info(f"{SYMBOLE} : négociable {actif.tradable}, vendable à découvert {actif.shortable}")
+    maintenant = datetime.now(NY)
+    d = minutes(dc, maintenant - timedelta(days=40), datetime.now(timezone.utc) - RETARD_SIP, DataFeed.SIP)
+    jours = [(j, g.set_index("minute")) for j, g in d.groupby("jour")]
+    complets = [(j, g) for j, g in jours if zs.seance(g)]
+    j, g = complets[-1]
+    passees = [zs.seance(x) for _, x in complets[:-1]]
+    veille = float([x for k, x in jours if k < j][-1].close.iloc[-1])
+    log.info(f"Rejeu du {j} ({len(passees)} séances d'historique) :")
+    pos, entree, gain = 0, 0.0, 0.0
+    for m in zs.CONTROLES:
+        b = g[g.index < m]
+        px, vw = float(b.close.iloc[-1]), zs.vwap(b)
+        haut, bas = zs.bornes(passees, float(g.open.loc[0]), veille, m)
+        n = zs.decider(pos, px, haut, bas, vw)
+        log.info(f"  {(570 + m) // 60}h{(570 + m) % 60:02d} prix {px:.2f} | zone {bas:.2f}-{haut:.2f} | VWAP {vw:.2f} | {pos:+d} -> {n:+d}")
+        if n != pos:
+            gain += pos * (px / entree - 1) if pos else 0.0
+            entree, pos = px, n
+    if pos:
+        gain += pos * (float(g.close.iloc[-1]) / entree - 1)
+    log.info(f"  Résultat théorique du jour, avant frais : {gain:+.2%}. Aucun ordre envoyé.")
+
+
+if __name__ == "__main__":
+    if "--verifier" in sys.argv:
+        verifier()
+    elif "--controle" in sys.argv:
+        controle()
+    elif "--cloture" in sys.argv:
+        cloture()
+    elif "--rapport" in sys.argv:
+        print(rapport())
+    else:
+        print(__doc__)
