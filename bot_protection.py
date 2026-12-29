@@ -73,7 +73,7 @@ def sp_en_baisse():
     except Exception as e:
         log.error(f"S&P 500 illisible pour la protection ({type(e).__name__}) : pas de passage de 10 à 20 % aujourd'hui.")
         return None
-    log.info(f"S&P 500 (SPY) {c.iloc[-1]:.2f}, moyenne 200 j {c.mean():.2f} -> {'alerte FORTE' if c.iloc[-1] < c.mean() else 'alerte simple'}")
+    log.info(f"S&P 500 (SPY) {c.iloc[-1]:.2f}, moyenne 200 j {c.mean():.2f} -> {'en dessous : 20 %' if c.iloc[-1] < c.mean() else 'au-dessus : 10 %'} de VIXY en cas d'alerte VIX")
     return bool(c.iloc[-1] < c.mean())
 
 
