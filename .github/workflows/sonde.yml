@@ -1,0 +1,16 @@
+name: Sonde
+on:
+  push:
+    branches: [sonde-visibilite]
+jobs:
+  a:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - run: echo "vis=[${{ github.repository_visibility }}] prive=[${{ github.event.repository.private }}]"
+  b:
+    if: ${{ github.repository_visibility == 'public' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - run: echo public
