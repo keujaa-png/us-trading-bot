@@ -63,7 +63,7 @@ class FauxTC:
         self.dc, self.q, self.ordres, self.ids = dc, 0, [], set()
 
     def get_clock(self): return types.SimpleNamespace(is_open=True)
-    def get_account(self): return types.SimpleNamespace(equity="100000", buying_power="200000")
+    def get_account(self): return types.SimpleNamespace(equity="100000", buying_power=str(getattr(self, "pouvoir", 100000)))
     def get_all_positions(self): return [types.SimpleNamespace(symbol="QQQ", qty=str(self.q))] if self.q else []
 
     def submit_order(self, r):
@@ -82,11 +82,10 @@ class FauxTC:
     def get_order_by_id(self, i): return self.ordres[i]
     def get_orders(self, r): return list(reversed(self.ordres))
     def get_calendar(self, r):
-        j = r.start
-        if j.weekday() > 4:
-            return []
-        f = 13 if j == getattr(self, "demi", None) else 16
-        return [types.SimpleNamespace(date=j, open=datetime(j.year, j.month, j.day, 9, 30), close=datetime(j.year, j.month, j.day, f, 0))]
+        jours = [r.start + timedelta(days=i) for i in range((r.end - r.start).days + 1)]
+        return [types.SimpleNamespace(date=j, open=datetime(j.year, j.month, j.day, 9, 30),
+                                      close=datetime(j.year, j.month, j.day, 13 if j == getattr(self, "demi", None) else 16, 0))
+                for j in jours if j.weekday() < 5]
 
 
 class FauxDatetime(datetime):
@@ -146,7 +145,8 @@ def test_equivalence(d, nom):
 if __name__ == "__main__":
     import logging
     logging.disable(logging.CRITICAL)
-    assert lanceur.ZONE_ACTIVE is False, "la zone de bruit doit rester coupée tant que Jack ne la redemande pas"
+    assert lanceur.ZONE_ACTIVE is True and bz.PART_CAPITAL == 1.0, "réglage choisi par Jack le 30 déc. 2026"
+    lanceur.ZONE_ACTIVE = False     # d'abord le mode « zone coupée »
     d = barres_simulees(); j0 = sorted(set(d.index.date))[-1]
     for h in ((4, 1), (9, 34), (15, 5), (15, 45)):      # zone coupée : Dual Momentum une seule fois à 15h50, rien d'autre
         tc = installer(d); os.environ["GITHUB_OUTPUT"] = "/tmp/sortie"; n = 0; Horloge.t = datetime(j0.year, j0.month, j0.day, *h, tzinfo=NY)
@@ -159,7 +159,7 @@ if __name__ == "__main__":
         assert n <= 3 and not tc.ordres and [(t.hour, t.minute) for t in tc.base] == [(15, 50)], (h, n)
     del os.environ["GITHUB_OUTPUT"]
     print("ok zone coupée : seul Dual Momentum tourne, à 15h50")
-    lanceur.ZONE_ACTIVE = True      # la suite teste le code de la zone, conservé mais inactif
+    lanceur.ZONE_ACTIVE = True
     d = barres_simulees()
     tc = test_equivalence(d, "données simulées")
     print(bz.rapport())
@@ -169,6 +169,30 @@ if __name__ == "__main__":
     h = datetime(j.year, j.month, j.day, 9, 30, tzinfo=NY) + timedelta(minutes=m); Horloge.t = h
     vraie = tc.get_all_positions; tc.get_all_positions = lambda: []      # le 2e passage ne voit pas encore la position
     bz.controle(h); q1 = tc.q; bz.controle(h); assert tc.q == q1 != 0 and len(tc.ordres) == 1; print("ok double passage bloqué")
+    # taille : 95 % du pouvoir d'achat restant, jamais plus que le capital, et rien si le compte est déjà trop investi
+    prix = float(tc.ordres[0].filled_avg_price)
+    for pouvoir, attendu in ((100000, 95000), (200000, 100000), (0, 0)):
+        tc = installer(d); tc.pouvoir = pouvoir; Horloge.t = h; bz.controle(h)
+        assert abs(tc.q) == int(attendu // prix), (pouvoir, tc.q)
+    print("ok taille de position : 95 %, 100 %, 0 %")
+    # dernier jour de la semaine ou du mois : QQQ soldé avant Dual Momentum ; sinon après
+    vus = set(); d2 = barres_simulees(80, seed=4); ref2 = reference(d2)
+    for (jj, mm), v in ref2.items():
+        if mm != 360 or not v:
+            continue
+        tc = installer(d2); etat = []
+        lanceur.subprocess = types.SimpleNamespace(run=lambda *a, **k: etat.append(tc.q)); journee(jj)
+        fin = jj.weekday() == 4 or (jj + timedelta(days=1)).month != jj.month; vus.add(fin)
+        assert (etat[0] == 0) == fin and tc.q == 0, (jj, etat)
+    assert vus == {True, False}; print("ok QQQ soldé avant le rééquilibrage de Dual Momentum")
+    # position impossible à solder : Dual Momentum passe quand même, et l'exécution finit en erreur
+    jj = next(k[0] for k, v in ref2.items() if k[1] == 360 and v and k[0].weekday() == 4)
+    tc = installer(d2); vrai = bz.ordre; bz.ordre = lambda tc_, q, a, t: False if a.startswith("fin") else vrai(tc_, q, a, t)
+    try:
+        journee(jj); raise AssertionError("aurait dû finir en erreur")
+    except SystemExit:
+        assert len(tc.base) == 1
+    bz.ordre = vrai; print("ok clôture ratée signalée, Dual Momentum non bloqué")
     # reliquat de la veille soldé à 10h00
     tc = installer(d); tc.q = 40; h = datetime(j.year, j.month, j.day, 10, 0, tzinfo=NY); Horloge.t = h; bz.controle(h)
     assert "reliquat" in tc.ordres[0].client_order_id and tc.ordres[0].side == OrderSide.SELL; print("ok reliquat soldé")

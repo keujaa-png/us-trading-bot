@@ -39,13 +39,15 @@ Le dossier `quantconnect/` contient les algorithmes à coller dans un projet Qua
 
 Le robot `bot.py` n'exécute que la stratégie RSI(2) d'origine ; il n'est branché sur aucune de ces autres stratégies.
 
-## Robot : zone de bruit sur QQQ (coupé depuis le 29 déc. 2026)
+## Robot : zone de bruit sur QQQ (paper, actif depuis le 30 déc. 2026)
 
-Conservé mais inactif : `ZONE_ACTIVE = False` dans `lanceur.py`. Il n'a jamais passé d'ordre.
+Il tourne par-dessus le robot de base. Pour le couper : `ZONE_ACTIVE = False` dans `lanceur.py`.
 
 `bot_zone.py` applique la stratégie publiée par Zarattini, Aziz et Barbon (2024) : toutes les 30 minutes de 10h00 à 15h30,
 achat si QQQ sort par le haut de son amplitude moyenne des 14 dernières séances, vente à découvert s'il en sort par le bas,
-sortie si le prix revient, et toujours avant la clôture. Il engage 50 % du capital par trade, sans levier.
+sortie si le prix revient, et toujours avant la clôture. Il engage 100 % du capital par trade (`PART_CAPITAL`), emprunté pendant
+la séance seulement et limité à 95 % du pouvoir d'achat restant. Le dernier jour de la semaine ou du mois, il solde à 15h49
+pour laisser la place au rééquilibrage de Dual Momentum.
 Il refuse de tourner si `PAPER_TRADING=false`.
 
 - `zone_strategy.py` : les calculs ; `test_zone.py` : les tests hors ligne ; `backtest_zone.py` : QQQ depuis 2016.
