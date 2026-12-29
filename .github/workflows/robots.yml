@@ -39,6 +39,8 @@ jobs:
       PYTHONUNBUFFERED: "1"
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}      # le code le plus récent au démarrage, pas celui du moment où l'exécution a été mise en file
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
