@@ -12,13 +12,13 @@ on:
       mode:
         description: "seance = lance la séance ; verifier = test sans ordre ; backtest = QQQ depuis 2016 ; rapport = résultats"
         type: choice
-        options: [verifier, seance, backtest, rapport, combine, complement, orb, nuit, trois, crypto, avant]
+        options: [verifier, seance, backtest, rapport, combine, complement, orb, nuit, trois, crypto, avant, x3]
         default: verifier
 permissions:
   contents: read
   actions: write      # pour lancer l'exécution suivante
 concurrency:
-  group: robots-${{ (inputs.mode == 'verifier' || inputs.mode == 'backtest' || inputs.mode == 'rapport' || inputs.mode == 'combine' || inputs.mode == 'complement' || inputs.mode == 'orb' || inputs.mode == 'nuit' || inputs.mode == 'trois' || inputs.mode == 'crypto' || inputs.mode == 'avant') && github.run_id || 'seance' }}
+  group: robots-${{ (inputs.mode == 'verifier' || inputs.mode == 'backtest' || inputs.mode == 'rapport' || inputs.mode == 'combine' || inputs.mode == 'complement' || inputs.mode == 'orb' || inputs.mode == 'nuit' || inputs.mode == 'trois' || inputs.mode == 'crypto' || inputs.mode == 'avant' || inputs.mode == 'x3') && github.run_id || 'seance' }}
   cancel-in-progress: false
 jobs:
   robots:
@@ -56,6 +56,8 @@ jobs:
         run: python backtest_crypto_regimes.py
       - if: ${{ inputs.mode == 'avant' }}
         run: python backtest_avant.py
+      - if: ${{ inputs.mode == 'x3' }}
+        run: python backtest_x3.py
       - if: ${{ inputs.mode == 'rapport' }}
         run: python bot_zone.py --rapport && python bot_soir.py --rapport
       - id: seance
