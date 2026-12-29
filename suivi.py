@@ -1,0 +1,171 @@
+"""Données de l'app de suivi (dossier app/) : compte, courbe, résultat par stratégie, positions, ordres, prochains rendez-vous.
+
+    python suivi.py            # écrit etat.json et l'affiche en résumé ; n'envoie aucun ordre
+
+lanceur.py appelle publier() toutes les 5 minutes en séance, toutes les heures sinon. Le fichier part sur la branche `donnees`, lue par l'app.
+Compte PAPER : ces données sont publiques, comme le dépôt.
+"""
+import base64
+import json
+import logging
+import os
+import sys
+from datetime import datetime, timedelta, timezone
+
+import requests
+
+from alpaca.data.enums import Adjustment, DataFeed
+from alpaca.data.requests import StockBarsRequest, StockSnapshotRequest
+from alpaca.data.timeframe import TimeFrame
+from alpaca.trading.enums import OrderSide, QueryOrderStatus
+from alpaca.trading.requests import GetCalendarRequest, GetOrdersRequest
+
+import base_strategy as bs
+import bot_protection as bp
+import bot_soir
+import bot_zone as bz
+
+log = logging.getLogger("Suivi")
+PAPER = "https://paper-api.alpaca.markets/v2"
+DEPOT = os.getenv("GITHUB_REPOSITORY", "keujaa-png/us-trading-bot")
+NOMS = ("base", "zone", "soir", "protection")
+
+
+def _gh(methode, chemin, **corps):
+    return requests.request(methode, f"https://api.github.com/repos/{DEPOT}/{chemin}", timeout=20, json=corps or None,
+                            headers={"Authorization": f"Bearer {os.environ['GH_TOKEN']}", "Accept": "application/vnd.github+json"})
+
+
+def historique(periode, pas, **plus):
+    r = requests.get(f"{PAPER}/account/portfolio/history", params={"period": periode, "timeframe": pas, **plus}, timeout=20,
+                     headers={"APCA-API-KEY-ID": os.environ["ALPACA_API_KEY"], "APCA-API-SECRET-KEY": os.environ["ALPACA_SECRET_KEY"]})
+    r.raise_for_status()
+    j = r.json()
+    return [(t, float(e)) for t, e in zip(j.get("timestamp") or [], j.get("equity") or []) if e]
+
+
+def tous_les_ordres(tc) -> list:
+    out, jusqua = {}, None
+    while True:
+        lot = tc.get_orders(GetOrdersRequest(status=QueryOrderStatus.ALL, limit=500, until=jusqua))
+        out.update({o.id: o for o in lot})
+        if len(lot) < 500:
+            return sorted(out.values(), key=lambda o: o.submitted_at)
+        jusqua = lot[-1].submitted_at
+
+
+def strategie(o) -> str:
+    c = o.client_order_id or ""
+    if o.symbol == bp.SYMBOLE or c.startswith("prot-"):
+        return "protection"
+    if c.startswith("soir-"):
+        return "soir"
+    if c.startswith("zone-"):
+        return "zone"
+    return "base"
+
+
+def resultats(ordres, positions) -> dict:
+    """Trades fermés de zone, soir et protection. Une position appartient à la stratégie qui l'a ouverte, même si une autre la solde."""
+    out = {n: {"trades": [], "ouvert": 0.0} for n in NOMS[1:]}
+    for sym, defaut in ((bz.SYMBOLE, None), (bp.SYMBOLE, "protection")):
+        qte, flux, mise, qui, debut = 0.0, 0.0, 0.0, None, None
+        for o in sorted((o for o in ordres if o.symbol == sym and float(o.filled_qty or 0) > 0), key=lambda o: o.filled_at or o.submitted_at):
+            q = float(o.filled_qty) * (1 if o.side == OrderSide.BUY else -1)
+            prix = float(o.filled_avg_price)
+            if qte == 0:
+                qui, debut, flux, mise = defaut or strategie(o), o.filled_at, 0.0, 0.0
+                sens = 1 if q > 0 else -1
+            qte += q; flux -= q * prix; mise = max(mise, abs(qte) * prix)
+            if abs(qte) < 1e-6:
+                qte = 0.0
+                if qui in out:
+                    out[qui]["trades"].append({"j": o.filled_at.astimezone(bz.NY).strftime("%Y-%m-%d"), "de": debut.isoformat(), "a": o.filled_at.isoformat(),
+                                               "sens": sens, "gain": round(flux, 2), "pct": round(flux / mise, 5) if mise else 0})
+        if qte and qui in out:
+            out[qui]["ouvert"] = round(flux + sum(float(p.market_value) for p in positions if p.symbol == sym), 2)
+    return out
+
+
+def tendance(dc) -> dict:
+    """Où en sont Dual Momentum et la tendance, avec les clôtures jusqu'à hier et le dernier prix."""
+    import bot_base
+    c = bot_base.fetch_closes(dc)
+    sc = sum(c.iloc[-1] / c.iloc[-1 - n] - 1 for n in bs.LOOKBACKS) / len(bs.LOOKBACKS)
+    return {"tendance": [{"s": a, "etf": b, "ecart": round(float(c[a].iloc[-1] / c[a].iloc[-bs.SMA_TREND:].mean() - 1), 4)} for a, b in bs.TREND_POCKETS],
+            "classement": [{"s": k, "score": round(float(v), 4)} for k, v in sc[bs.OFFENSIVE].nlargest(5).items()]}
+
+
+def etat(prochain=None) -> dict:
+    tc, dc = bz.clients()
+    maintenant = datetime.now(bz.NY)
+    compte, positions, ordres = tc.get_account(), tc.get_all_positions(), tous_les_ordres(tc)
+    capital = float(compte.equity)
+    jours = [(datetime.fromtimestamp(t, bz.NY).strftime("%Y-%m-%d"), round(e, 2)) for t, e in historique("1A", "1D")]
+    try:
+        intra = [(t, round(e, 2)) for t, e in historique("1D", "5Min")]
+    except requests.RequestException:
+        intra = []
+    premier = next((o.filled_at for o in ordres if o.filled_at), None)
+    debut = premier.astimezone(bz.NY).strftime("%Y-%m-%d") if premier else maintenant.strftime("%Y-%m-%d")
+    avant = [x for x in jours if x[0] < debut][-1:]
+    jours = avant + [x for x in jours if x[0] >= debut]
+    a = datetime.fromisoformat(jours[0][0]) if jours else maintenant
+    d = dc.get_stock_bars(StockBarsRequest(symbol_or_symbols="SPY", timeframe=TimeFrame.Day, start=a, adjustment=Adjustment.ALL, feed=DataFeed.IEX)).df
+    spy = [(t.astimezone(bz.NY).strftime("%Y-%m-%d"), round(float(v), 2)) for (_, t), v in d["close"].items()]
+    res = resultats(ordres, positions)
+    cal = [c.date for c in tc.get_calendar(GetCalendarRequest(start=maintenant.date(), end=maintenant.date() + timedelta(days=40)))]
+    fin_mois = next((x for x, y in zip(cal, cal[1:]) if x.month != y.month), None)
+    q = dc.get_stock_snapshot(StockSnapshotRequest(symbol_or_symbols=bz.SYMBOLE, feed=DataFeed.IEX))[bz.SYMBOLE].daily_bar
+    niveau = logging.getLogger("Protection").level
+    logging.getLogger("Protection").setLevel(logging.CRITICAL)
+    vix = bp.indices(maintenant, controle_age=False)
+    logging.getLogger("Protection").setLevel(niveau)
+    try:
+        dm = tendance(dc)
+    except Exception as e:
+        log.warning(f"Tendance illisible : {type(e).__name__}")
+        dm = {}
+    return {
+        "v": 1, "maj": datetime.now(timezone.utc).isoformat(timespec="seconds"), "ouvert": bool(tc.get_clock().is_open), "debut": debut,
+        "compte": {"capital": round(capital, 2), "veille": float(compte.last_equity), "especes": float(compte.cash), "pouvoir": float(compte.buying_power),
+                   "paper": True},
+        "jours": jours, "intra": intra, "spy": spy,
+        "positions": [{"s": p.symbol, "q": float(p.qty), "val": round(float(p.market_value), 2), "part": round(float(p.market_value) / capital, 4), "prix": float(p.current_price),
+                       "entree": float(p.avg_entry_price), "gain": round(float(p.unrealized_pl), 2), "gpct": round(float(p.unrealized_plpc), 4),
+                       "jour": round(float(p.unrealized_intraday_pl or 0), 2), "qui": "protection" if p.symbol == bp.SYMBOLE else "base" if p.symbol in bs.HOLDABLE else "qqq"} for p in positions],
+        "ordres": [{"t": (o.filled_at or o.submitted_at).isoformat(), "s": o.symbol, "qui": strategie(o), "sens": 1 if o.side == OrderSide.BUY else -1, "q": float(o.filled_qty or o.qty or 0),
+                    "prix": float(o.filled_avg_price) if o.filled_avg_price else None, "etat": o.status.value} for o in ordres[-150:]][::-1],
+        "resultats": res,
+        "signaux": {"zone": getattr(bz, "DERNIER", None), "soir": {"place": round(bot_soir.place(q.close, q.high, q.low), 3), "seuil": bot_soir.SEUIL, "prix": q.close, "haut": q.high, "bas": q.low},
+                    "vix": {"vix": vix[0], "vix3m": vix[1]} if vix else None, "base": {**dm, "fin_mois": str(fin_mois) if fin_mois else None}},
+        "prochain": prochain,
+    }
+
+
+def deposer(nom: str, contenu: str, message: str):
+    """Écrit un fichier sur la branche `donnees`, en gardant un seul commit pour ne pas gonfler le dépôt."""
+    blob = _gh("POST", "git/blobs", content=base64.b64encode(contenu.encode()).decode(), encoding="base64")
+    blob.raise_for_status()
+    ref = _gh("GET", "git/ref/heads/donnees")
+    arbre = {"tree": [{"path": nom, "mode": "100644", "type": "blob", "sha": blob.json()["sha"]}]}
+    if ref.ok:
+        arbre["base_tree"] = _gh("GET", f"git/commits/{ref.json()['object']['sha']}").json()["tree"]["sha"]
+    t = _gh("POST", "git/trees", **arbre); t.raise_for_status()
+    c = _gh("POST", "git/commits", message=message, tree=t.json()["sha"], parents=[]); c.raise_for_status()
+    r = _gh("PATCH", "git/refs/heads/donnees", sha=c.json()["sha"], force=True) if ref.ok else _gh("POST", "git/refs", ref="refs/heads/donnees", sha=c.json()["sha"])
+    r.raise_for_status()
+
+
+def publier(prochain=None) -> dict:
+    e = etat(prochain)
+    if os.getenv("GH_TOKEN"):
+        deposer("etat.json", json.dumps(e, separators=(",", ":"), ensure_ascii=False), "Suivi du compte paper")
+    return e
+
+
+if __name__ == "__main__":
+    e = publier() if "--publier" in sys.argv else etat()
+    with open("etat.json", "w") as f:
+        json.dump(e, f, separators=(",", ":"), ensure_ascii=False)
+    print({k: (len(v) if isinstance(v, (list, dict)) else v) for k, v in e.items()})

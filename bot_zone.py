@@ -35,6 +35,7 @@ PART_CAPITAL = 1.00              # montant engagé par trade, en part du capital
                                  # donc emprunté en séance : limité à 95 % du pouvoir d'achat restant, soit ~95 % du capital en pratique
 RETARD_SIP = timedelta(minutes=16)   # l'offre gratuite d'Alpaca exclut les 15 dernières minutes du flux complet
 NY = ZoneInfo("America/New_York")
+DERNIER = None                   # dernier contrôle, pour l'app de suivi
 FINAL = {OrderStatus.FILLED, OrderStatus.CANCELED, OrderStatus.REJECTED, OrderStatus.EXPIRED}
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(levelname)s | %(message)s")
@@ -168,6 +169,8 @@ def controle(prevu: datetime | None = None):
     avant = int(np.sign(qte))
     cible = zs.decider(avant, prix, n["haut"], n["bas"], n["vwap"])
     log.info(f"{SYMBOLE} {prix:.2f} | zone {n['bas']:.2f} - {n['haut']:.2f} | VWAP {n['vwap']:.2f} | position {avant:+d} -> {cible:+d}")
+    global DERNIER
+    DERNIER = {"t": maintenant.isoformat(timespec="seconds"), "prix": prix, "haut": n["haut"], "bas": n["bas"], "vwap": n["vwap"], "position": cible}
     if cible == avant:
         return
     h = prevu.replace(minute=(570 + minute) % 60, hour=(570 + minute) // 60)
