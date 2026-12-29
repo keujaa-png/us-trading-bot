@@ -12,13 +12,13 @@ on:
       mode:
         description: "seance = lance la séance ; verifier = test sans ordre ; backtest = QQQ depuis 2016 ; rapport = résultats"
         type: choice
-        options: [verifier, seance, backtest, rapport, combine]
+        options: [verifier, seance, backtest, rapport, combine, complement, orb]
         default: verifier
 permissions:
   contents: read
   actions: write      # pour lancer l'exécution suivante
 concurrency:
-  group: robots-${{ (inputs.mode == 'verifier' || inputs.mode == 'backtest' || inputs.mode == 'rapport' || inputs.mode == 'combine') && github.run_id || 'seance' }}
+  group: robots-${{ (inputs.mode == 'verifier' || inputs.mode == 'backtest' || inputs.mode == 'rapport' || inputs.mode == 'combine' || inputs.mode == 'complement' || inputs.mode == 'orb') && github.run_id || 'seance' }}
   cancel-in-progress: false
 jobs:
   robots:
@@ -44,6 +44,10 @@ jobs:
         run: python backtest_zone.py 2016
       - if: ${{ inputs.mode == 'combine' }}
         run: python backtest_combine.py
+      - if: ${{ inputs.mode == 'complement' }}
+        run: python backtest_complement.py
+      - if: ${{ inputs.mode == 'orb' }}
+        run: python backtest_orb.py
       - if: ${{ inputs.mode == 'rapport' }}
         run: python bot_zone.py --rapport
       - id: seance
