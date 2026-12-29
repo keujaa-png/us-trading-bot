@@ -1,9 +1,10 @@
-"""Robot Alpaca « protection krach » : 10 % du compte sur VIXY quand la panique commence. PAPER UNIQUEMENT.
+"""Robot Alpaca « protection krach » : 10 ou 20 % du compte sur VIXY quand la panique commence. PAPER UNIQUEMENT.
 
 Alerte = le VIX (peur à 1 mois) dépasse le VIX3M (peur à 3 mois) ; en temps normal, c'est l'inverse.
+Alerte simple : 10 %. Alerte forte, quand le S&P 500 est aussi sous sa moyenne 200 jours : 20 %.
 Lecture 3 min avant la clôture, ordre 90 s avant : après que la zone de bruit a soldé, avant l'achat du soir, donc la protection est servie d'abord.
-Tant que l'alerte dure, la position est ramenée à 10 % si elle s'en écarte de plus de 2 points. Fin de l'alerte : tout est vendu.
-Sans lecture fiable du jour, rien ne change.
+Tant que l'alerte dure, la position est ramenée à sa cible (10 ou 20 %) si elle s'en écarte de plus de 2 points. Fin de l'alerte : tout est vendu.
+Sans lecture fiable du VIX, rien ne change. Sans lecture du S&P 500, la position reste entre 10 et 20 %.
 
     python bot_protection.py --verifier     # VIX, VIX3M, alerte ou non, VIXY sur le compte ; n'envoie RIEN
     python bot_protection.py --rapport      # résultat depuis le début
@@ -21,14 +22,17 @@ from alpaca.data.requests import StockLatestTradeRequest
 from alpaca.trading.enums import OrderSide, OrderStatus, QueryOrderStatus, TimeInForce
 from alpaca.trading.requests import GetOrdersRequest, MarketOrderRequest
 
+import base_strategy as bs
+import bot_base
 import bot_zone as bz
 
 SYMBOLE = "VIXY"
 PART = 0.10             # part du capital pendant l'alerte (choix de Jack, 30 déc. 2026)
+PART_FORTE = 0.20       # si le S&P 500 est aussi sous sa moyenne 200 jours (choix de Jack, 30 déc. 2026)
 ECART = 0.02            # réajustement au-delà de 2 points d'écart
 FRAICHEUR = timedelta(minutes=45)      # Yahoo donne ces indices avec ~15 min de retard
 log = logging.getLogger("Protection")
-_lecture = {}           # {jour: (vix, vix3m)}
+_lecture = {}           # {jour: (vix, vix3m, S&P sous sa moyenne 200 j ou None)}
 
 
 def _yahoo(hote):
@@ -60,12 +64,31 @@ def indices(maintenant, controle_age=True):
     return None
 
 
+def sp_en_baisse():
+    """Le S&P 500 est-il sous sa moyenne 200 jours ? Même lecture que Dual Momentum. None si illisible."""
+    try:
+        c = bot_base.fetch_closes(bz.clients()[1])["SPY"].iloc[-bs.SMA_TREND:]
+        if len(c) < bs.SMA_TREND:
+            raise ValueError(f"{len(c)} jours seulement")
+    except Exception as e:
+        log.error(f"S&P 500 illisible pour la protection ({type(e).__name__}) : pas de passage de 10 à 20 % aujourd'hui.")
+        return None
+    log.info(f"S&P 500 (SPY) {c.iloc[-1]:.2f}, moyenne 200 j {c.mean():.2f} -> {'alerte FORTE' if c.iloc[-1] < c.mean() else 'alerte simple'}")
+    return bool(c.iloc[-1] < c.mean())
+
+
+def signal(maintenant):
+    """(VIX, VIX3M, S&P en baisse) ; le S&P n'est lu que pendant une alerte."""
+    x = indices(maintenant)
+    return x and (*x, sp_en_baisse() if x[0] > x[1] else False)
+
+
 def lire(prevu=None):
     """3 min avant la clôture : lit le signal, en réessayant pendant 40 s au plus."""
     fin = time.monotonic() + 40
     while True:
         maintenant = bz.datetime.now(bz.NY)
-        x = indices(maintenant)
+        x = signal(maintenant)
         if x:
             _lecture.clear(); _lecture[maintenant.date()] = x
             return
@@ -85,7 +108,7 @@ def agir(prevu=None):
     maintenant = bz.datetime.now(bz.NY)
     if not tc.get_clock().is_open:
         return
-    x = _lecture.get(maintenant.date()) or indices(maintenant)      # lu à l'instant si un relais est passé entre-temps
+    x = _lecture.get(maintenant.date()) or signal(maintenant)      # lu à l'instant si un relais est passé entre-temps
     if not x:
         log.warning("Pas de lecture du VIX aujourd'hui : position inchangée.")
         return
@@ -96,9 +119,10 @@ def agir(prevu=None):
     compte = tc.get_account(); capital = float(compte.equity)
     if alerte:
         prix = float(dc.get_stock_latest_trade(StockLatestTradeRequest(symbol_or_symbols=SYMBOLE, feed=DataFeed.IEX))[SYMBOLE].price)
-        delta = int(capital * PART // prix) - qte
+        part = min(max(qte * prix / capital, PART), PART_FORTE) if x[2] is None else PART_FORTE if x[2] else PART
+        delta = int(capital * part // prix) - qte
         if qte and abs(delta) * prix <= ECART * capital:
-            log.info(f"Alerte en cours, protection déjà en place ({qte} {SYMBOLE}).")
+            log.info(f"Alerte en cours, protection déjà en place ({qte} {SYMBOLE}, cible {part:.0%}).")
             return
         if delta > 0:
             delta = min(delta, int(float(compte.buying_power) * 0.95 / 2 // prix))      # /2 : VIXY peut ne pas être finançable à crédit
@@ -139,6 +163,7 @@ def verifier():
     a = tc.get_asset(SYMBOLE)
     log.info(f"{SYMBOLE} : négociable {a.tradable}, finançable {a.marginable}, marge de maintien {getattr(a, 'maintenance_margin_requirement', '?')} % | en compte : {position(tc)}")
     indices(bz.datetime.now(bz.NY), controle_age=False)
+    sp_en_baisse()
     log.info("Aucun ordre envoyé.")
 
 

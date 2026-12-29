@@ -2,7 +2,7 @@
 
 Depuis le 30 déc. 2026, la zone de bruit (bot_zone.py) tourne par-dessus Dual Momentum + tendance (bot_base.py).
 L'achat du soir (bot_soir.py) prend le relais entre la clôture et l'ouverture suivante.
-La protection krach (bot_protection.py) achète VIXY quand le VIX dépasse le VIX3M.
+La protection krach (bot_protection.py) achète VIXY quand le VIX dépasse le VIX3M (davantage si le S&P 500 est en baisse de fond).
 ZONE_ACTIVE, SOIR_ACTIF ou PROTECTION_ACTIVE = False coupe l'un d'eux sans toucher au reste.
 
 GitHub déclenche ses tâches planifiées avec plusieurs heures de retard, parfois pas du tout. Ce script ne compte donc pas dessus :
@@ -140,8 +140,8 @@ def controle_final():
         log.error(f"Position {bz.SYMBOLE} anormale après la clôture : {q:.0%} du compte.")
     elif q > 0 and not tc.get_orders(GetOrdersRequest(status=QueryOrderStatus.OPEN, symbols=[bz.SYMBOLE])):
         log.error(f"{bz.SYMBOLE} gardé cette nuit ({q:.0%} du compte) sans revente déposée pour l'ouverture.")
-    if part.get(bot_protection.SYMBOLE, 0.0) > 0.20:
-        log.error(f"{bot_protection.SYMBOLE} pèse {part[bot_protection.SYMBOLE]:.0%} du compte au lieu de 10 %.")
+    if part.get(bot_protection.SYMBOLE, 0.0) > 0.30:
+        log.error(f"{bot_protection.SYMBOLE} pèse {part[bot_protection.SYMBOLE]:.0%} du compte au lieu de {bot_protection.PART:.0%} ou {bot_protection.PART_FORTE:.0%}.")
     inconnus = sorted(set(part) - set(bs.HOLDABLE) - {bz.SYMBOLE, bot_protection.SYMBOLE})
     if inconnus:
         log.error(f"Positions qui n'appartiennent à aucune stratégie : {', '.join(inconnus)}.")
