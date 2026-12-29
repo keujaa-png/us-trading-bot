@@ -193,6 +193,7 @@ if __name__ == "__main__":
     bz.controle(h); q1 = tc.q; bz.controle(h); assert tc.q == q1 != 0 and len(tc.ordres) == 1; print("ok double passage bloqué")
     # taille : le maximum permis avec 75 % de marge (1x, 1,4x, 1,9x), jamais plus de 2x le capital, et rien si le compte est déjà trop investi
     px = float(tc.ordres[0].filled_avg_price)
+    vrai = bz.expo_visee; bz.expo_visee = lambda p: bz.EXPO_ZONE      # marché calme
     for pouvoir, expo in ((50000, .95), (75000, 1.425), (100000, 1.9), (200000, 2.0), (0, 0)):
         tc = installer(d); tc.pouvoir = pouvoir; Horloge.t = h; bz.controle(h)
         assert abs(tc.q) == int(100000 * expo / 3 // px) and not tc.refus, (pouvoir, tc.q)
@@ -201,6 +202,14 @@ if __name__ == "__main__":
     tc = installer(d); tc.vrai_pouvoir = 60000; Horloge.t = h; bz.controle(h); assert tc.refus == 1 and abs(tc.q) == int(100000 * 1.9 / 3 // px) // 2 and "moitie" in tc.ordres[0].client_order_id
     tc = installer(d); tc.vrai_pouvoir = 0; Horloge.t = h; bz.controle(h); assert tc.refus == 2 and not tc.pos
     tc = installer(d); tc.marge = "illisible"; Horloge.t = h; bz.controle(h); assert abs(tc.q) == int(47500 // px); print("ok ordre refusé : moitié, puis abandon ; marge illisible : prudence")
+    bz.expo_visee = vrai
+    # marché agité : 2,5 % de risque par jour, même calcul que le backtest ; données insuffisantes : 1x
+    c = d.groupby(d.index.date).close.last(); r = c.pct_change(); k = list(c.index).index(j); attendu = min(2.0, .025 / r.iloc[k - 14:k].std())
+    tc = installer(d); Horloge.t = h; assert abs(bz.expo_visee(bz.seances_passees(tc.dc, j)[0]) - attendu) < 1e-9
+    for sigma, expo in ((.01, 2.0), (.025, 1.0), (.05, .5)):
+        s = [{"cloture": 100 * (1 + sigma) if q % 2 else 100.0} for q in range(15)]; x = np.array([q["cloture"] for q in s]); assert abs(bz.expo_visee(s) - min(2, .025 / np.std(x[1:] / x[:-1] - 1, ddof=1))) < 1e-9 and abs(bz.expo_visee(s) - expo) < .08 * expo
+    assert bz.expo_visee([{"cloture": 100.0}] * 15) == 1.0 and bz.expo_visee([]) == 1.0; vrai = bz.expo_visee; bz.expo_visee = lambda p: .5; tc = installer(d); Horloge.t = h; bz.controle(h); bz.expo_visee = vrai
+    assert abs(tc.q) == int(50000 / 3 // px); print("ok marché agité : taille réduite, même calcul que le backtest")
     # chaque signal donne le bon ETF : hausse -> TQQQ, baisse -> SQQQ ; les deux à la fois (ne devrait jamais arriver) : tout est soldé avant de continuer
     dl = barres_simulees(80, seed=4); rl = reference(dl); quand = lambda jj, mm: datetime(jj.year, jj.month, jj.day, 9, 30, tzinfo=NY) + timedelta(minutes=mm)
     for v, titre in ((1, "TQQQ"), (-1, "SQQQ")):

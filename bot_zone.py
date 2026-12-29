@@ -37,6 +37,7 @@ SYMBOLE = "QQQ"                  # le signal
 HAUSSE, BAISSE, LEVIER = "TQQQ", "SQQQ", 3      # ce qu'on achète (choix de Jack, 30 déc. 2026)
 TITRES = (SYMBOLE, HAUSSE, BAISSE)
 EXPO_ZONE = 2.0                  # « au maximum permis » : la marge du compte limite à ~1x avec SSO et QLD en portefeuille, ~1,4x avec un seul, ~1,9x sans
+RISQUE_JOUR = 0.025              # quand le Nasdaq s'agite, la taille baisse : 2,5 % du capital / écart type quotidien de QQQ sur 14 séances (choix de Jack, 30 déc. 2026)
 EXPO_MAX = 2.0                   # jamais plus de 2x le capital sur le Nasdaq, quoi que dise le pouvoir d'achat
 RETARD_SIP = timedelta(minutes=16)   # l'offre gratuite d'Alpaca exclut les 15 dernières minutes du flux complet
 NY = ZoneInfo("America/New_York")
@@ -103,6 +104,16 @@ def dernier_prix(dc, barres: pd.DataFrame, maintenant: datetime) -> float:
     return float(barres.close.iloc[-1])
 
 
+def expo_visee(passees: list) -> float:
+    """Exposition voulue au Nasdaq, en fois le capital, d'après l'agitation des 14 dernières séances ; 1x si elle est illisible."""
+    c = np.array([s["cloture"] for s in passees[-15:]])
+    agitation = float(np.std(c[1:] / c[:-1] - 1, ddof=1)) if len(c) >= 11 else 0.0
+    if not 0.0005 < agitation < 0.2:
+        log.warning(f"Agitation du Nasdaq illisible ({len(c)} séances, {agitation:.2%}) : exposition limitée à 1x.")
+        return min(1.0, EXPO_ZONE)
+    return min(EXPO_ZONE, RISQUE_JOUR / agitation)
+
+
 def niveaux(dc, maintenant: datetime, minute: int) -> dict:
     passees, veille = seances_passees(dc, maintenant.date())
     b = barres_du_jour(dc, maintenant)
@@ -110,7 +121,7 @@ def niveaux(dc, maintenant: datetime, minute: int) -> dict:
     if 0 not in b.index:
         raise RuntimeError("La barre de 9h30 manque : aucun trade.")
     haut, bas = zs.bornes(passees, float(b.open.loc[0]), veille, minute)
-    return {"haut": haut, "bas": bas, "vwap": zs.vwap(b), "barres": b}
+    return {"haut": haut, "bas": bas, "vwap": zs.vwap(b), "barres": b, "expo": expo_visee(passees)}
 
 
 def positions(tc) -> dict:
@@ -179,13 +190,13 @@ def solder(tc, pos: dict, action: str, h: datetime) -> bool:
     return all([ordre(tc, t, -q, action if len(pos) == 1 else f"{action}-{t}", h) for t, q in pos.items()])
 
 
-def entrer(tc, dc, cible: int, h: datetime):
+def entrer(tc, dc, cible: int, h: datetime, expo: float):
     titre, nom = (HAUSSE, "hausse") if cible > 0 else (BAISSE, "baisse")
-    nb, prix = taille(tc, dc, titre, EXPO_ZONE)
+    nb, prix = taille(tc, dc, titre, expo)
     if nb < 1:
         log.warning("Pouvoir d'achat insuffisant : pas d'entrée.")
         return
-    log.info(f"Entrée : {nb} {titre} à ~{prix:.2f}, soit {nb * prix * LEVIER / float(tc.get_account().equity):.2f}x le capital sur le Nasdaq.")
+    log.info(f"Entrée : {nb} {titre} à ~{prix:.2f}, soit {nb * prix * LEVIER / float(tc.get_account().equity):.2f}x le capital sur le Nasdaq (visé : {expo:.2f}x).")
     if ordre(tc, titre, nb, nom, h) is None and (nb < 2 or ordre(tc, titre, nb // 2, nom + "-moitie", h) is None):
         log.error(f"{titre} refusé deux fois faute de pouvoir d'achat : pas d'entrée.")
 
@@ -220,7 +231,7 @@ def controle(prevu: datetime | None = None):
     cible = zs.decider(avant, prix, n["haut"], n["bas"], n["vwap"])
     log.info(f"{SYMBOLE} {prix:.2f} | zone {n['bas']:.2f} - {n['haut']:.2f} | VWAP {n['vwap']:.2f} | position {avant:+d} -> {cible:+d}")
     global DERNIER
-    DERNIER = {"t": maintenant.isoformat(timespec="seconds"), "prix": prix, "haut": n["haut"], "bas": n["bas"], "vwap": n["vwap"], "position": cible}
+    DERNIER = {"t": maintenant.isoformat(timespec="seconds"), "prix": prix, "haut": n["haut"], "bas": n["bas"], "vwap": n["vwap"], "position": cible, "expo": round(n["expo"], 2)}
     if cible == avant:
         return
     h = prevu.replace(minute=(570 + minute) % 60, hour=(570 + minute) // 60)
@@ -234,7 +245,7 @@ def controle(prevu: datetime | None = None):
         else:
             log.error("La position précédente n'est pas soldée : pas de nouvelle entrée.")
             return
-        entrer(tc, dc, cible, h)
+        entrer(tc, dc, cible, h, n["expo"])
 
 
 def cloture():
@@ -294,8 +305,10 @@ def verifier():
         log.info(f"Marge {s} : " + ", ".join(f"{k} {v}" for k, v in x.model_dump().items() if "margin" in k))
     log.info("Positions : " + (", ".join(f"{p.symbol} {float(p.market_value) / float(compte.equity):.0%}" for p in tc.get_all_positions()) or "aucune")
              + " (en part du capital)")
+    expo = expo_visee(seances_passees(dc, (datetime.now(NY) + timedelta(days=1)).date())[0]) if datetime.now(NY).hour >= 17 else expo_visee(seances_passees(dc, datetime.now(NY).date())[0])
+    log.info(f"Taille visée d'après l'agitation du Nasdaq : {expo:.2f}x le capital (risque de {RISQUE_JOUR:.1%} par jour, {EXPO_ZONE:g}x au plus)")
     for t in (HAUSSE, BAISSE):
-        nb, px = taille(tc, dc, t, EXPO_ZONE)
+        nb, px = taille(tc, dc, t, expo)
         log.info(f"{t} : négociable {tc.get_asset(t).tradable} ; la zone achèterait {nb} titres à ~{px:.2f}, soit {nb * px * LEVIER / float(compte.equity):.2f}x le capital sur le Nasdaq")
     maintenant = datetime.now(NY)
     d = minutes(dc, maintenant - timedelta(days=40), datetime.now(timezone.utc) - RETARD_SIP, DataFeed.SIP)

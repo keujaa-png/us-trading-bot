@@ -47,7 +47,8 @@ Il tourne par-dessus le robot de base. Pour le couper : `ZONE_ACTIVE = False` da
 pari sur la hausse si QQQ sort par le haut de son amplitude moyenne des 14 dernières séances, sur la baisse s'il en sort par le bas,
 sortie si le prix revient, et toujours avant la clôture. Le signal vient de QQQ, l'ordre part sur TQQQ (hausse) ou SQQQ (baisse) :
 Alpaca bloque 75 % de marge pour une exposition de 3x, contre 50 % pour 1x avec QQQ. La taille est le maximum permis, soit environ
-1x le capital avec SSO et QLD en portefeuille (bloqués à 100 %), 1,4x avec un seul, 1,9x sans, et jamais plus de 2x (`EXPO_MAX`). Le dernier jour de la semaine ou du mois, il solde à 15h49
+1x le capital avec SSO et QLD en portefeuille (bloqués à 100 %), 1,4x avec un seul, 1,9x sans, et jamais plus de 2x (`EXPO_MAX`).
+Quand le Nasdaq s'agite, elle baisse pour viser 2,5 % de risque par jour (`RISQUE_JOUR` / écart type de QQQ sur 14 séances). Le dernier jour de la semaine ou du mois, il solde à 15h49
 pour laisser la place au rééquilibrage de Dual Momentum.
 Il refuse de tourner si `PAPER_TRADING=false`.
 
