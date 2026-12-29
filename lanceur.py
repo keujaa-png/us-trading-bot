@@ -35,6 +35,8 @@ import base_strategy as bs
 import bot_protection
 import bot_soir
 import bot_zone as bz
+import notif
+import suivi
 
 log = logging.getLogger("Lanceur")
 ZONE_ACTIVE = True                     # False pour couper la zone de bruit (QQQ)
@@ -55,6 +57,64 @@ class Alertes(logging.Handler):
 
 
 ALERTES = Alertes()
+
+
+PROCHAIN = {}
+_etat = {"publie": 0.0, "rates": 0, "ordres": None}
+
+
+def noter_ordres(e: dict):
+    """Prévient l'app des ordres exécutés depuis la dernière publication (genre « ordres », désactivé par défaut dans l'app)."""
+    faits = {(o["t"], o["s"]): o for o in e["ordres"] if o["etat"] == "filled"}
+    if _etat["ordres"] is not None:
+        neufs = [o for k, o in faits.items() if k not in _etat["ordres"]]
+        if neufs:
+            notif.envoyer("ordres", "Ordre passé" if len(neufs) == 1 else f"{len(neufs)} ordres passés",
+                          "\n".join(f"{'Achat' if o['sens'] > 0 else 'Vente'} {o['s']}, {o['q'] * o['prix']:,.0f} $".replace(",", " ") for o in reversed(neufs)), "./#ordres")
+    _etat["ordres"] = set(faits)
+
+
+def publier():
+    """Met à jour l'app. Une panne passagère n'est pas une alerte ; dix de suite, si."""
+    if not os.getenv("GH_TOKEN"):
+        return
+    try:
+        noter_ordres(suivi.publier(dict(PROCHAIN) or None))
+        _etat["rates"] = 0
+    except Exception as e:
+        _etat["rates"] += 1
+        log.warning(f"App non mise à jour : {type(e).__name__} {e}")
+        if _etat["rates"] == 10:
+            log.error("L'app de suivi n'est plus mise à jour (10 essais ratés).")
+    _etat["publie"] = time.time()
+
+
+def patienter(secondes: float):
+    """Attend en tenant l'app à jour : toutes les 5 min en séance, toutes les heures sinon. S'arrête 2 min avant l'heure pour ne rien retarder."""
+    fin = time.time() + secondes
+    while (reste := fin - time.time()) > 0:
+        if reste > 120 and os.getenv("GH_TOKEN"):
+            ny = datetime.now(bz.NY)
+            seance = ny.weekday() < 5 and 9 <= ny.hour < 17
+            if time.time() - _etat["publie"] >= (290 if seance else 3500):
+                publier()
+            try:
+                notif.demandes()
+            except Exception as e:
+                log.warning(f"Abonnements non lus : {type(e).__name__}")
+        time.sleep(max(0, min(fin - time.time(), 120 if fin - time.time() > 240 else fin - time.time())))
+
+
+def perf_du_mois(jour, seances: list):
+    """Au soir de la dernière séance du mois, envoie la perf à l'app."""
+    suivantes = [s for s in seances if s > jour]
+    if not os.getenv("GH_TOKEN") or not suivantes or suivantes[0].month == jour.month:
+        return
+    e = suivi.publier(dict(PROCHAIN) or None)
+    m = e["mois"][-1]
+    pc = lambda v: f"{v * 100:+.2f} %".replace(".", ",").replace("-", "−")
+    total = e["compte"]["capital"] / e["jours"][0][1] - 1
+    notif.envoyer("mois", f"Perf du mois : {pc(m['p'])}", (f"S&P 500 : {pc(m['spy'])}\n" if m["spy"] is not None else "") + f"Depuis le début : {pc(total)}", "./#compte")
 
 
 def base(prevu=None):
@@ -118,7 +178,7 @@ def suite(valeur: str, quand: datetime | None = None):
             f.write((f"reprise={quand.isoformat(timespec='seconds')}\n" if quand else "") + f"suite={valeur}\n")
 
 
-def principal(max_minutes: int, maintenant=lambda: datetime.now(bz.NY), dormir=time.sleep, reprise: str = ""):
+def principal(max_minutes: int, maintenant=lambda: datetime.now(bz.NY), dormir=patienter, reprise: str = ""):
     ALERTES.lignes.clear()
     if ALERTES not in logging.getLogger().handlers:
         logging.getLogger().addHandler(ALERTES)
@@ -140,6 +200,7 @@ def principal(max_minutes: int, maintenant=lambda: datetime.now(bz.NY), dormir=t
         if manques:
             log.error("Rendez-vous manqués (robot démarré trop tard ?) : " + ", ".join(manques))
             manques = []
+        PROCHAIN.update(t=heure.isoformat(), nom=nom)
         if heure > limite and heure - maintenant() >= MARGE:      # sinon on continue : la fin de séance se fait d'une traite
             # Attendre avant de passer le relais, sinon les exécutions s'enchaînent sans fin en quelques secondes.
             attente = (min(limite, heure - MARGE) - maintenant()).total_seconds()
@@ -167,7 +228,7 @@ def principal(max_minutes: int, maintenant=lambda: datetime.now(bz.NY), dormir=t
     if attente > 0:
         dormir(attente)
     log.info("Séance terminée.")
-    for verification in (controle_final, lambda: resumer()):
+    for verification in (controle_final, lambda: resumer(), publier, lambda: perf_du_mois(jour, [s[0] for s in seances])):
         try:
             verification()
         except Exception:
@@ -191,5 +252,6 @@ if __name__ == "__main__":
         sys.exit(1)
     finally:
         if ALERTES.lignes:
+            notif.envoyer("bugs", "Problème sur les robots", "\n".join(x.split(" NY, ", 1)[-1] for x in ALERTES.lignes), "./#alertes")
             with open("alertes.md", "w") as f:
                 f.write("".join(f"- {x}\n" for x in ALERTES.lignes))

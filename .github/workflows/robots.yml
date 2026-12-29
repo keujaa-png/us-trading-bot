@@ -11,20 +11,20 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "seance = lance la séance ; verifier = test sans ordre ; backtest = QQQ depuis 2016 ; rapport = résultats ; test-alerte = ouvre une fausse alerte"
+        description: "seance = lance la séance ; verifier = test sans ordre ; backtest = QQQ depuis 2016 ; rapport = résultats ; test-alerte = ouvre une fausse alerte ; app = met l'app à jour"
         type: choice
-        options: [verifier, seance, backtest, rapport, test-alerte]
+        options: [verifier, seance, backtest, rapport, test-alerte, app]
         default: verifier
       reprise:
         description: "rempli par le robot lui-même : heure jusqu'à laquelle la séance est déjà faite"
         type: string
         default: ""
 permissions:
-  contents: read
+  contents: write     # pour les données de l'app, sur la branche `donnees`
   actions: write      # pour lancer l'exécution suivante
   issues: write       # pour signaler un problème
 concurrency:
-  group: robots-${{ (inputs.mode == 'verifier' || inputs.mode == 'backtest' || inputs.mode == 'rapport' || inputs.mode == 'test-alerte') && github.run_id || 'seance' }}
+  group: robots-${{ (inputs.mode == 'verifier' || inputs.mode == 'backtest' || inputs.mode == 'rapport' || inputs.mode == 'test-alerte' || inputs.mode == 'app') && github.run_id || 'seance' }}
   cancel-in-progress: false
 jobs:
   robots:
@@ -43,7 +43,7 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-      - run: pip install -q "alpaca-py>=0.35.0" "pandas>=2.2.0" "numpy>=1.26.0" python-dotenv requests tzdata
+      - run: pip install -q "alpaca-py>=0.35.0" "pandas>=2.2.0" "numpy>=1.26.0" python-dotenv requests tzdata pywebpush
       - if: ${{ inputs.mode == 'verifier' }}
         run: python bot_zone.py --verifier && python bot_soir.py --verifier && python bot_protection.py --verifier
       - if: ${{ inputs.mode == 'backtest' }}
@@ -54,7 +54,12 @@ jobs:
         if: ${{ github.event_name == 'schedule' || inputs.mode == 'seance' }}
         env:
           REPRISE: ${{ inputs.reprise }}
+          GH_TOKEN: ${{ github.token }}
         run: python lanceur.py --max 300
+      - if: ${{ inputs.mode == 'app' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python suivi.py --publier
       - if: ${{ inputs.mode == 'test-alerte' }}
         run: echo "- Ceci est un essai, tout va bien." > alertes.md
       - name: Alerte

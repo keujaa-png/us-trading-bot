@@ -21,9 +21,11 @@ from alpaca.trading.enums import OrderSide, QueryOrderStatus
 from alpaca.trading.requests import GetCalendarRequest, GetOrdersRequest
 
 import base_strategy as bs
+import bot_base
 import bot_protection as bp
 import bot_soir
 import bot_zone as bz
+import regime
 
 log = logging.getLogger("Suivi")
 PAPER = "https://paper-api.alpaca.markets/v2"
@@ -87,10 +89,17 @@ def resultats(ordres, positions) -> dict:
     return out
 
 
-def tendance(dc) -> dict:
+def essayer(quoi: str, f, defaut):
+    """Une source en panne ne doit pas vider toute l'app."""
+    try:
+        return f()
+    except Exception as e:
+        log.warning(f"{quoi} illisible : {type(e).__name__}")
+        return defaut
+
+
+def tendance(c) -> dict:
     """Où en sont Dual Momentum et la tendance, avec les clôtures jusqu'à hier et le dernier prix."""
-    import bot_base
-    c = bot_base.fetch_closes(dc)
     sc = sum(c.iloc[-1] / c.iloc[-1 - n] - 1 for n in bs.LOOKBACKS) / len(bs.LOOKBACKS)
     return {"tendance": [{"s": a, "etf": b, "ecart": round(float(c[a].iloc[-1] / c[a].iloc[-bs.SMA_TREND:].mean() - 1), 4)} for a, b in bs.TREND_POCKETS],
             "classement": [{"s": k, "score": round(float(v), 4)} for k, v in sc[bs.OFFENSIVE].nlargest(5).items()]}
@@ -102,10 +111,7 @@ def etat(prochain=None) -> dict:
     compte, positions, ordres = tc.get_account(), tc.get_all_positions(), tous_les_ordres(tc)
     capital = float(compte.equity)
     jours = [(datetime.fromtimestamp(t, bz.NY).strftime("%Y-%m-%d"), round(e, 2)) for t, e in historique("1A", "1D")]
-    try:
-        intra = [(t, round(e, 2)) for t, e in historique("1D", "5Min")]
-    except requests.RequestException:
-        intra = []
+    intra = essayer("Courbe du jour", lambda: [(t, round(e, 2)) for t, e in historique("1D", "5Min")], [])
     premier = next((o.filled_at for o in ordres if o.filled_at), None)
     debut = premier.astimezone(bz.NY).strftime("%Y-%m-%d") if premier else maintenant.strftime("%Y-%m-%d")
     avant = [x for x in jours if x[0] < debut][-1:]
@@ -121,16 +127,14 @@ def etat(prochain=None) -> dict:
     logging.getLogger("Protection").setLevel(logging.CRITICAL)
     vix = bp.indices(maintenant, controle_age=False)
     logging.getLogger("Protection").setLevel(niveau)
-    try:
-        dm = tendance(dc)
-    except Exception as e:
-        log.warning(f"Tendance illisible : {type(e).__name__}")
-        dm = {}
+    clotures = essayer("Clôtures", lambda: bot_base.fetch_closes(dc), None)
+    dm = essayer("Tendance", lambda: tendance(clotures), {})
+    beta = {"SSO": 2, "QLD": 2, "BIL": 0, "IEF": 0, "GLD": 0, bp.SYMBOLE: 0}
     return {
         "v": 1, "maj": datetime.now(timezone.utc).isoformat(timespec="seconds"), "ouvert": bool(tc.get_clock().is_open), "debut": debut,
         "compte": {"capital": round(capital, 2), "veille": float(compte.last_equity), "especes": float(compte.cash), "pouvoir": float(compte.buying_power),
                    "paper": True},
-        "jours": jours, "intra": intra, "spy": spy,
+        "jours": jours, "intra": intra, "spy": spy, "mois": mois(jours, spy),
         "positions": [{"s": p.symbol, "q": float(p.qty), "val": round(float(p.market_value), 2), "part": round(float(p.market_value) / capital, 4), "prix": float(p.current_price),
                        "entree": float(p.avg_entry_price), "gain": round(float(p.unrealized_pl), 2), "gpct": round(float(p.unrealized_plpc), 4),
                        "jour": round(float(p.unrealized_intraday_pl or 0), 2), "qui": "protection" if p.symbol == bp.SYMBOLE else "base" if p.symbol in bs.HOLDABLE else "qqq"} for p in positions],
@@ -139,13 +143,14 @@ def etat(prochain=None) -> dict:
         "resultats": res,
         "signaux": {"zone": getattr(bz, "DERNIER", None), "soir": {"place": round(bot_soir.place(q.close, q.high, q.low), 3), "seuil": bot_soir.SEUIL, "prix": q.close, "haut": q.high, "bas": q.low},
                     "vix": {"vix": vix[0], "vix3m": vix[1]} if vix else None, "base": {**dm, "fin_mois": str(fin_mois) if fin_mois else None}},
+        "regime": {"bourse": essayer("Régime Bourse", lambda: regime.bourse(clotures, vix), None), "expo": round(sum(float(p.market_value) * beta.get(p.symbol, 1) for p in positions) / capital, 3)},
         "prochain": prochain,
     }
 
 
-def deposer(nom: str, contenu: str, message: str):
+def deposer(nom: str, contenu, message: str):
     """Écrit un fichier sur la branche `donnees`, en gardant un seul commit pour ne pas gonfler le dépôt."""
-    blob = _gh("POST", "git/blobs", content=base64.b64encode(contenu.encode()).decode(), encoding="base64")
+    blob = _gh("POST", "git/blobs", content=base64.b64encode(contenu if isinstance(contenu, bytes) else contenu.encode()).decode(), encoding="base64")
     blob.raise_for_status()
     ref = _gh("GET", "git/ref/heads/donnees")
     arbre = {"tree": [{"path": nom, "mode": "100644", "type": "blob", "sha": blob.json()["sha"]}]}
@@ -157,9 +162,25 @@ def deposer(nom: str, contenu: str, message: str):
     r.raise_for_status()
 
 
+def mois(jours: list, spy: list) -> list:
+    """[(mois, perf, S&P 500)] à partir des capitaux de fin de journée ; le premier point est le capital de départ."""
+    def par_mois(serie):
+        out, base, dernier = {}, serie[0][1] if serie else 0, None
+        for j, v in serie:
+            if dernier and j[:7] != dernier[0][:7]:
+                base = dernier[1]
+            out[j[:7]] = v / base - 1 if base else 0
+            dernier = (j, v)
+        return out
+    a, b = par_mois(jours), par_mois(spy)
+    return [{"m": m, "p": round(v, 5), "spy": round(b[m], 5) if m in b else None} for m, v in a.items()]
+
+
 def publier(prochain=None) -> dict:
     e = etat(prochain)
     if os.getenv("GH_TOKEN"):
+        import notif
+        e["push"] = notif.cle_publique()
         deposer("etat.json", json.dumps(e, separators=(",", ":"), ensure_ascii=False), "Suivi du compte paper")
     return e
 
