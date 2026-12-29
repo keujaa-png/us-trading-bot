@@ -305,15 +305,15 @@ def verifier():
         log.info(f"Marge {s} : " + ", ".join(f"{k} {v}" for k, v in x.model_dump().items() if "margin" in k))
     log.info("Positions : " + (", ".join(f"{p.symbol} {float(p.market_value) / float(compte.equity):.0%}" for p in tc.get_all_positions()) or "aucune")
              + " (en part du capital)")
-    expo = expo_visee(seances_passees(dc, (datetime.now(NY) + timedelta(days=1)).date())[0]) if datetime.now(NY).hour >= 17 else expo_visee(seances_passees(dc, datetime.now(NY).date())[0])
-    log.info(f"Taille visée d'après l'agitation du Nasdaq : {expo:.2f}x le capital (risque de {RISQUE_JOUR:.1%} par jour, {EXPO_ZONE:g}x au plus)")
-    for t in (HAUSSE, BAISSE):
-        nb, px = taille(tc, dc, t, expo)
-        log.info(f"{t} : négociable {tc.get_asset(t).tradable} ; la zone achèterait {nb} titres à ~{px:.2f}, soit {nb * px * LEVIER / float(compte.equity):.2f}x le capital sur le Nasdaq")
     maintenant = datetime.now(NY)
     d = minutes(dc, maintenant - timedelta(days=40), datetime.now(timezone.utc) - RETARD_SIP, DataFeed.SIP)
     jours = [(j, g.set_index("minute")) for j, g in d.groupby("jour")]
     complets = [(j, g) for j, g in jours if zs.seance(g)]
+    expo = expo_visee([zs.seance(g) for _, g in complets])
+    log.info(f"Taille visée d'après l'agitation du Nasdaq : {expo:.2f}x le capital (risque de {RISQUE_JOUR:.1%} par jour, {EXPO_ZONE:g}x au plus)")
+    for t in (HAUSSE, BAISSE):
+        nb, px = taille(tc, dc, t, expo)
+        log.info(f"{t} : négociable {tc.get_asset(t).tradable} ; la zone achèterait {nb} titres à ~{px:.2f}, soit {nb * px * LEVIER / float(compte.equity):.2f}x le capital sur le Nasdaq")
     j, g = complets[-1]
     passees = [zs.seance(x) for _, x in complets[:-1]]
     veille = float([x for k, x in jours if k < j][-1].close.iloc[-1])
