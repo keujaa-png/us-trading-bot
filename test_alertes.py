@@ -22,9 +22,9 @@ class Compte(tp.Compte):
     socle = {"BIL": 50000, "XLE": 50000}
 
     def get_all_positions(self):
-        r = super().get_all_positions(); px = float(self.dc.get_stock_latest_trade(None)["QQQ"].price)
+        r = super().get_all_positions(); px = self.dc.get_stock_latest_trade(None)
         for p in r:
-            if p.symbol == "QQQ": p.market_value = str(self.q * px)
+            if p.symbol in bz.TITRES: p.market_value = str(float(p.qty) * px[p.symbol].price)
         return r + [types.SimpleNamespace(symbol=k, qty="1", market_value=str(v)) for k, v in self.socle.items()]
 
 
@@ -76,4 +76,7 @@ if __name__ == "__main__":
     H.t = ouvre(9, 20); _, al = lancer(420); assert any("code 1" in x for x in al); print("ok plantage de Dual Momentum :", al[-1])
     c = installer(d); vrai = lanceur.bot_soir.ordre; lanceur.bot_soir.ordre = lambda tc, q, jour, a, attendre=True: None if a == "vente" else vrai(tc, q, jour, a, attendre)
     H.t = ouvre(9, 20); _, al = lancer(420); lanceur.bot_soir.ordre = vrai; assert any("sans revente" in x for x in al); print("ok revente du soir absente :", al[-1])
+    for pos, mot in (({"SQQQ": 10}, "SQQQ anormale"), ({"TQQQ": 4000}, "TQQQ anormale")):      # après la clôture : seul un tiers de TQQQ est normal
+        c = installer(d); H.t = ouvre(16, 1); c.pos = pos; lanceur.ALERTES.lignes.clear(); logging.getLogger().addHandler(lanceur.ALERTES); lanceur.controle_final(); assert any(mot in x for x in lanceur.ALERTES.lignes), lanceur.ALERTES.lignes
+    print("ok position anormale après la clôture signalée")
     c = installer(d); H.t = ouvre(9, 20); suite, al = lancer(420); assert suite == "demain" and not al, al; print("ok séance normale : aucune alerte")

@@ -9,13 +9,13 @@ GitHub déclenche ses tâches planifiées avec plusieurs heures de retard, parfo
 il attend lui-même la prochaine séance, et chaque exécution lance la suivante, jour et nuit. La planification ne sert qu'à relancer
 la chaîne si elle casse. Rendez-vous d'une séance (heure de New York) :
     9h33                    : vérifie que l'achat de la veille au soir est revendu
-    10h00, 10h30 ... 15h30 : contrôle de la zone de bruit (QQQ)
+    10h00, 10h30 ... 15h30 : contrôle de la zone de bruit (signal QQQ, ordres TQQQ ou SQQQ)
     10 min avant la clôture : Dual Momentum (bot_base.py)
     15h57                   : lecture du VIX pour la protection krach
     15h58                   : la zone de bruit solde sa position (dès 15h49 le dernier jour de la semaine ou du mois,
                               pour laisser tout le pouvoir d'achat au rééquilibrage de Dual Momentum)
     15h58 et 30 s           : protection krach, si l'alerte a changé
-    15h59                   : achat du soir si QQQ finit près de son plus bas
+    15h59                   : achat du soir (TQQQ) si QQQ finit près de son plus bas
 Il s'arrête au bout de --max minutes et écrit suite=oui (séance à continuer ou à attendre) ou suite=demain (séance finie).
 Toute erreur, tout rendez-vous manqué et toute position anormale en fin de séance va dans alertes.md, que robots.yml publie en « issue ».
 Les jours de clôture anticipée, la zone de bruit ne trade pas ; les autres suivent l'heure de clôture.
@@ -39,8 +39,8 @@ import notif
 import suivi
 
 log = logging.getLogger("Lanceur")
-ZONE_ACTIVE = True                     # False pour couper la zone de bruit (QQQ)
-SOIR_ACTIF = True                      # False pour couper l'achat du soir (QQQ)
+ZONE_ACTIVE = True                     # False pour couper la zone de bruit (TQQQ/SQQQ)
+SOIR_ACTIF = True                      # False pour couper l'achat du soir (TQQQ)
 PROTECTION_ACTIVE = True               # False pour couper la protection krach (VIXY)
 TOLERANCE = timedelta(minutes=8)       # au-delà, un rendez-vous manqué est abandonné
 MARGE = timedelta(minutes=22)          # pas de relais si un rendez-vous approche : GitHub met parfois plusieurs minutes à démarrer
@@ -135,14 +135,15 @@ def controle_final():
     socle = sum(v for k, v in part.items() if k in bs.HOLDABLE)
     if not 0.80 <= socle <= 1.20:
         log.error(f"Dual Momentum + tendance pèse {socle:.0%} du compte au lieu d'environ 100 %.")
-    q = part.get(bz.SYMBOLE, 0.0)
-    if q < 0 or q > 1.10:
-        log.error(f"Position {bz.SYMBOLE} anormale après la clôture : {q:.0%} du compte.")
-    elif q > 0 and not tc.get_orders(GetOrdersRequest(status=QueryOrderStatus.OPEN, symbols=[bz.SYMBOLE])):
-        log.error(f"{bz.SYMBOLE} gardé cette nuit ({q:.0%} du compte) sans revente déposée pour l'ouverture.")
+    for t in bz.TITRES:                # seul l'achat du soir garde du TQQQ, pour un tiers du compte environ
+        q = part.get(t, 0.0)
+        if q and (t != bz.HAUSSE or not 0 < q <= 0.45):
+            log.error(f"Position {t} anormale après la clôture : {q:.0%} du compte.")
+        elif q and not tc.get_orders(GetOrdersRequest(status=QueryOrderStatus.OPEN, symbols=[t])):
+            log.error(f"{t} gardé cette nuit ({q:.0%} du compte) sans revente déposée pour l'ouverture.")
     if part.get(bot_protection.SYMBOLE, 0.0) > 0.30:
         log.error(f"{bot_protection.SYMBOLE} pèse {part[bot_protection.SYMBOLE]:.0%} du compte au lieu de {bot_protection.PART:.0%} ou {bot_protection.PART_FORTE:.0%}.")
-    inconnus = sorted(set(part) - set(bs.HOLDABLE) - {bz.SYMBOLE, bot_protection.SYMBOLE})
+    inconnus = sorted(set(part) - set(bs.HOLDABLE) - {*bz.TITRES, bot_protection.SYMBOLE})
     if inconnus:
         log.error(f"Positions qui n'appartiennent à aucune stratégie : {', '.join(inconnus)}.")
     log.info("Compte après la clôture : " + (", ".join(f"{k} {v:.0%}" for k, v in sorted(part.items())) or "vide"))
@@ -216,14 +217,14 @@ def principal(max_minutes: int, maintenant=lambda: datetime.now(bz.NY), dormir=p
         try:
             action(heure)
             echec = echec and nom != "zone-fin"
-        except SystemExit:            # position QQQ non soldée : Dual Momentum doit quand même passer
+        except SystemExit:            # position non soldée : Dual Momentum doit quand même passer
             echec = True
         except Exception:
             log.exception(f"{heure:%H:%M} {nom} : erreur, on continue.")
     if manques:
         log.error("Rendez-vous manqués (robot démarré trop tard ?) : " + ", ".join(manques))
     if echec:
-        log.error("La position QQQ est restée ouverte après la clôture.")
+        log.error("La position de la zone de bruit est restée ouverte après la clôture.")
     attente = (ferm + timedelta(seconds=60) - maintenant()).total_seconds()
     if attente > 0:
         dormir(attente)

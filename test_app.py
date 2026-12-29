@@ -26,6 +26,9 @@ if __name__ == "__main__":
          o("QQQ", 1, 20, 100, T(1, 21), "soir-1-achat"), o("QQQ", -1, 20, 98, T(2, 15), "zone-b-reliquat"), o("QQQ", 1, 5, 100, T(3, 15), "zone-c-achat"), o("BIL", 1, 5, 90, T(3, 15), "base-x"),
          o("VIXY", 1, 100, 20, T(1, 21), "prot-1-achat"), o("VIXY", -1, 40, 30, T(2, 21), "prot-2-vente"), o("VIXY", -1, 60, 25, T(3, 21), "prot-3-vente")]
     r = suivi.resultats(L, [types.SimpleNamespace(symbol="QQQ", market_value="520")])
+    x3 = suivi.resultats([o("TQQQ", 1, 10, 50, T(1, 15), "zone-a-hausse"), o("TQQQ", -1, 10, 52, T(1, 16), "zone-a-sortie"), o("SQQQ", 1, 20, 30, T(1, 16, 1), "zone-a-baisse"), o("SQQQ", -1, 20, 31, T(1, 20), "zone-a-fin0"),
+                          o("TQQQ", 1, 10, 50, T(1, 21), "soir-1-achat"), o("TQQQ", -1, 10, 53, T(2, 14), "soir-1-vente"), o("SQQQ", 1, 5, 30, T(2, 15), "zone-b-baisse")], [types.SimpleNamespace(symbol="SQQQ", market_value="160")])
+    assert [(x["gain"], x["sens"]) for x in x3["zone"]["trades"]] == [(20, 1), (20, -1)] and x3["zone"]["ouvert"] == 10 and [x["gain"] for x in x3["soir"]["trades"]] == [30], x3
     assert [x["gain"] for x in r["zone"]["trades"]] == [30, 20] and r["zone"]["ouvert"] == 20 and [x["gain"] for x in r["soir"]["trades"]] == [-40] and [x["gain"] for x in r["protection"]["trades"]] == [700], r
     print("ok gains rangés par stratégie")
     m = suivi.mois([("2026-12-02", 100000), ("2026-12-31", 99000), ("2027-01-04", 98000), ("2027-01-29", 103950)], [("2026-12-02", 600), ("2026-12-31", 606), ("2027-01-29", 600)])

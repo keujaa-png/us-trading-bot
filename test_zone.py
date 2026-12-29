@@ -40,6 +40,11 @@ class Horloge:
     t = None
 
 
+def prix(t, qqq):
+    """Faux prix : TQQQ monte avec QQQ, SQQQ baisse."""
+    return {"QQQ": qqq, "TQQQ": qqq / 8, "SQQQ": 20000 / qqq}[t]
+
+
 class FauxDC:
     def __init__(self, d):
         self.d = d.tz_convert("UTC")
@@ -57,27 +62,41 @@ class FauxDC:
 
     def get_stock_latest_trade(self, r):
         x = self.d[self.d.index + timedelta(minutes=1) <= Horloge.t].iloc[-1]
-        return {"QQQ": types.SimpleNamespace(price=x.close, timestamp=Horloge.t - timedelta(seconds=2))}
+        return {t: types.SimpleNamespace(price=prix(t, x.close), timestamp=Horloge.t - timedelta(seconds=2)) for t in bz.TITRES}
 
 
 class FauxTC:
+    """Compte qui refuse ce qu'Alpaca refuserait : marge de 75 % sur TQQQ et SQQQ, pas de découvert, un seul sens à la fois."""
+    marge = "75"
+
     def __init__(self, dc):
-        self.dc, self.q, self.ordres, self.ids = dc, 0, [], set()
+        self.dc, self.pos, self.ordres, self.ids, self.refus = dc, {}, [], set(), 0
+
+    @property
+    def q(self): return self.pos.get("QQQ", 0) + self.pos.get("TQQQ", 0) - self.pos.get("SQQQ", 0)      # > 0 : pari sur la hausse
+    @q.setter
+    def q(self, v): self.pos = {"QQQ": v} if v else {}
+    def bouger(self, t, n): self.pos = {k: v for k, v in {**self.pos, t: self.pos.get(t, 0) + n}.items() if v}
+    def get_asset(self, t): return types.SimpleNamespace(tradable=True, margin_requirement_long=self.marge, maintenance_margin_requirement=75.0)
 
     def get_clock(self): return types.SimpleNamespace(is_open=True)
     def get_account(self): return types.SimpleNamespace(equity="100000", buying_power=str(getattr(self, "pouvoir", 100000)))
-    def get_all_positions(self): return [types.SimpleNamespace(symbol="QQQ", qty=str(self.q))] if self.q else []
+    def get_all_positions(self): return [types.SimpleNamespace(symbol=t, qty=str(n)) for t, n in self.pos.items()]
 
     def submit_order(self, r):
         if r.client_order_id in self.ids:
             raise APIError('{"code":40010001,"message":"client_order_id must be unique"}')
-        self.ids.add(r.client_order_id)
         s = 1 if r.side == OrderSide.BUY else -1
-        assert not (self.q and np.sign(self.q) == s), "ne doit jamais renforcer une position"
-        self.q += int(s * r.qty)
-        px = self.dc.get_stock_latest_trade(None)["QQQ"].price
+        px = self.dc.get_stock_latest_trade(None)[r.symbol].price
+        if s > 0 and r.symbol != "QQQ":
+            assert not self.pos, "ne doit jamais renforcer ni mélanger des positions"
+            if r.qty * px * 1.5 > getattr(self, "vrai_pouvoir", getattr(self, "pouvoir", 100000)):
+                self.refus += 1; raise APIError('{"code":40310000,"message":"insufficient buying power"}')
+        assert r.symbol in self.pos or s > 0 and r.symbol != "QQQ", "QQQ ne s'achète plus et rien ne se vend à découvert"
+        self.ids.add(r.client_order_id); avant = self.pos.get(r.symbol, 0); self.bouger(r.symbol, int(s * r.qty))
+        assert self.pos.get(r.symbol, 0) * avant >= 0, "vend plus que la position"
         o = types.SimpleNamespace(id=len(self.ordres), status=OrderStatus.FILLED, filled_avg_price=str(px), filled_qty=str(r.qty), side=r.side,
-                                  client_order_id=r.client_order_id, filled_at=Horloge.t.astimezone(timezone.utc), submitted_at=Horloge.t, symbol="QQQ")
+                                  client_order_id=r.client_order_id, filled_at=Horloge.t.astimezone(timezone.utc), submitted_at=Horloge.t, symbol=r.symbol)
         self.ordres.append(o)
         return o
 
@@ -147,7 +166,7 @@ def test_equivalence(d, nom):
 if __name__ == "__main__":
     import logging
     logging.disable(logging.CRITICAL)
-    assert lanceur.ZONE_ACTIVE is True and bz.PART_CAPITAL == 1.0, "réglage choisi par Jack le 30 déc. 2026"
+    assert lanceur.ZONE_ACTIVE is True and (bz.HAUSSE, bz.BAISSE, bz.EXPO_ZONE, bz.EXPO_MAX) == ("TQQQ", "SQQQ", 2.0, 2.0), "réglage choisi par Jack le 30 déc. 2026"
     lanceur.SOIR_ACTIF = lanceur.PROTECTION_ACTIVE = False      # tests à part : test_soir.py, test_protection.py
     lanceur.ZONE_ACTIVE = False     # d'abord le mode « zone coupée »
     d = barres_simulees(); j0 = sorted(set(d.index.date))[-1]
@@ -172,12 +191,24 @@ if __name__ == "__main__":
     h = datetime(j.year, j.month, j.day, 9, 30, tzinfo=NY) + timedelta(minutes=m); Horloge.t = h
     vraie = tc.get_all_positions; tc.get_all_positions = lambda: []      # le 2e passage ne voit pas encore la position
     bz.controle(h); q1 = tc.q; bz.controle(h); assert tc.q == q1 != 0 and len(tc.ordres) == 1; print("ok double passage bloqué")
-    # taille : 95 % du pouvoir d'achat restant, jamais plus que le capital, et rien si le compte est déjà trop investi
-    prix = float(tc.ordres[0].filled_avg_price)
-    for pouvoir, attendu in ((100000, 95000), (200000, 100000), (0, 0)):
+    # taille : le maximum permis avec 75 % de marge (1x, 1,4x, 1,9x), jamais plus de 2x le capital, et rien si le compte est déjà trop investi
+    px = float(tc.ordres[0].filled_avg_price)
+    for pouvoir, expo in ((50000, .95), (75000, 1.425), (100000, 1.9), (200000, 2.0), (0, 0)):
         tc = installer(d); tc.pouvoir = pouvoir; Horloge.t = h; bz.controle(h)
-        assert abs(tc.q) == int(attendu // prix), (pouvoir, tc.q)
-    print("ok taille de position : 95 %, 100 %, 0 %")
+        assert abs(tc.q) == int(100000 * expo / 3 // px) and not tc.refus, (pouvoir, tc.q)
+    print("ok exposition au Nasdaq : 0,95x, 1,43x, 1,9x, jamais plus de 2x, 0")
+    # pouvoir d'achat réel plus bas qu'annoncé : second essai avec la moitié ; marge illisible : comptée à 100 %
+    tc = installer(d); tc.vrai_pouvoir = 60000; Horloge.t = h; bz.controle(h); assert tc.refus == 1 and abs(tc.q) == int(100000 * 1.9 / 3 // px) // 2 and "moitie" in tc.ordres[0].client_order_id
+    tc = installer(d); tc.vrai_pouvoir = 0; Horloge.t = h; bz.controle(h); assert tc.refus == 2 and not tc.pos
+    tc = installer(d); tc.marge = "illisible"; Horloge.t = h; bz.controle(h); assert abs(tc.q) == int(47500 // px); print("ok ordre refusé : moitié, puis abandon ; marge illisible : prudence")
+    # chaque signal donne le bon ETF : hausse -> TQQQ, baisse -> SQQQ ; les deux à la fois (ne devrait jamais arriver) : tout est soldé avant de continuer
+    dl = barres_simulees(80, seed=4); rl = reference(dl); quand = lambda jj, mm: datetime(jj.year, jj.month, jj.day, 9, 30, tzinfo=NY) + timedelta(minutes=mm)
+    for v, titre in ((1, "TQQQ"), (-1, "SQQQ")):
+        hh = quand(*next(k for k, x in rl.items() if x == v and k[1] > 30))
+        tc = installer(dl); Horloge.t = hh; bz.controle(hh); assert list(tc.pos) == [titre] and bz.sens(bz.positions(tc)) == v
+        tc = installer(dl); tc.pos = {"TQQQ": 30, "SQQQ": 20}; Horloge.t = hh; bz.controle(hh)
+        assert list(tc.pos) == [titre] and [("melange" in o.client_order_id) for o in tc.ordres] == [True, True, False]
+    print("ok TQQQ à la hausse, SQQQ à la baisse, mélange soldé")
     # dernier jour de la semaine ou du mois : QQQ soldé avant Dual Momentum ; sinon après
     vus = set(); d2 = barres_simulees(80, seed=4); ref2 = reference(d2)
     for (jj, mm), v in ref2.items():
@@ -190,7 +221,7 @@ if __name__ == "__main__":
     assert vus == {True, False}; print("ok QQQ soldé avant le rééquilibrage de Dual Momentum")
     # position impossible à solder : Dual Momentum passe quand même, et l'exécution finit en erreur
     jj = next(k[0] for k, v in ref2.items() if k[1] == 360 and v and k[0].weekday() == 4)
-    tc = installer(d2); vrai = bz.ordre; bz.ordre = lambda tc_, q, a, t: False if a.startswith("fin") else vrai(tc_, q, a, t)
+    tc = installer(d2); vrai = bz.ordre; bz.ordre = lambda tc_, x, q, a, t: False if a.startswith("fin") else vrai(tc_, x, q, a, t)
     [h.setLevel(100) for h in logging.getLogger().handlers if h is not lanceur.ALERTES]; logging.disable(logging.NOTSET); journee(jj); logging.disable(logging.CRITICAL); bz.ordre = vrai
     assert len(tc.base) == 1 and any("restée ouverte" in x for x in lanceur.ALERTES.lignes); print("ok clôture ratée signalée, Dual Momentum non bloqué")
     # reliquat de la veille soldé à 10h00

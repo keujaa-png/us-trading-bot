@@ -70,14 +70,14 @@ def strategie(o) -> str:
 def resultats(ordres, positions) -> dict:
     """Trades fermés de zone, soir et protection. Une position appartient à la stratégie qui l'a ouverte, même si une autre la solde."""
     out = {n: {"trades": [], "ouvert": 0.0} for n in NOMS[1:]}
-    for sym, defaut in ((bz.SYMBOLE, None), (bp.SYMBOLE, "protection")):
+    for sym, defaut in (*((t, None) for t in bz.TITRES), (bp.SYMBOLE, "protection")):
         qte, flux, mise, qui, debut = 0.0, 0.0, 0.0, None, None
         for o in sorted((o for o in ordres if o.symbol == sym and float(o.filled_qty or 0) > 0), key=lambda o: o.filled_at or o.submitted_at):
             q = float(o.filled_qty) * (1 if o.side == OrderSide.BUY else -1)
             prix = float(o.filled_avg_price)
             if qte == 0:
                 qui, debut, flux, mise = defaut or strategie(o), o.filled_at, 0.0, 0.0
-                sens = 1 if q > 0 else -1
+                sens = (1 if q > 0 else -1) * (-1 if sym == bz.BAISSE else 1)      # SQQQ acheté = pari sur la baisse
             qte += q; flux -= q * prix; mise = max(mise, abs(qte) * prix)
             if abs(qte) < 1e-6:
                 qte = 0.0
@@ -85,7 +85,9 @@ def resultats(ordres, positions) -> dict:
                     out[qui]["trades"].append({"j": o.filled_at.astimezone(bz.NY).strftime("%Y-%m-%d"), "de": debut.isoformat(), "a": o.filled_at.isoformat(),
                                                "sens": sens, "gain": round(flux, 2), "pct": round(flux / mise, 5) if mise else 0})
         if qte and qui in out:
-            out[qui]["ouvert"] = round(flux + sum(float(p.market_value) for p in positions if p.symbol == sym), 2)
+            out[qui]["ouvert"] = round(out[qui]["ouvert"] + flux + sum(float(p.market_value) for p in positions if p.symbol == sym), 2)
+    for r in out.values():
+        r["trades"].sort(key=lambda x: x["a"])
     return out
 
 
@@ -143,7 +145,7 @@ def etat(prochain=None) -> dict:
     logging.getLogger("Protection").setLevel(niveau)
     clotures = essayer("Clôtures", lambda: bot_base.fetch_closes(dc), None)
     dm = essayer("Tendance", lambda: tendance(clotures), {})
-    beta = {"SSO": 2, "QLD": 2, "BIL": 0, "IEF": 0, "GLD": 0, bp.SYMBOLE: 0}
+    beta = {"SSO": 2, "QLD": 2, "BIL": 0, "IEF": 0, "GLD": 0, bp.SYMBOLE: 0, bz.HAUSSE: 3, bz.BAISSE: -3}
     return {
         "v": 1, "maj": datetime.now(timezone.utc).isoformat(timespec="seconds"), "ouvert": bool(tc.get_clock().is_open), "debut": debut,
         "compte": {"capital": round(capital, 2), "veille": float(compte.last_equity), "especes": float(compte.cash), "pouvoir": float(compte.buying_power),

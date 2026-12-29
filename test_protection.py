@@ -17,7 +17,7 @@ NY, H, FINI = bz.NY, tz.Horloge, tz.FINI
 
 
 class Compte(ts.Compte):
-    """QQQ géré par test_soir ; VIXY à part, avec son propre prix."""
+    """TQQQ et SQQQ gérés par test_soir ; VIXY à part, avec son propre prix."""
     def __init__(self, dc):
         super().__init__(dc); self.v, self.pv, self.journal = 0, 25.0, []
 

@@ -29,9 +29,9 @@ class Compte(tz.FauxTC):
     def avancer(self):
         """Exécute la file si le marché a rouvert."""
         if self.file and self.ouvert() and not self.bloque:
-            t = H.t.astimezone(NY); j = t.date(); x = self.dc.d; ouv = x[x.index >= datetime(j.year, j.month, j.day, 9, 30, tzinfo=NY)].iloc[0].open
+            t = H.t.astimezone(NY); j = t.date(); x = self.dc.d; ouv = tz.prix("TQQQ", x[x.index >= datetime(j.year, j.month, j.day, 9, 30, tzinfo=NY)].iloc[0].open)
             for o in self.file:
-                self.q -= int(float(o.filled_qty)); o.status = OrderStatus.FILLED; o.filled_avg_price = str(ouv)
+                self.bouger(o.symbol, -int(float(o.filled_qty))); o.status = OrderStatus.FILLED; o.filled_avg_price = str(ouv)
                 o.filled_at = datetime(j.year, j.month, j.day, 9, 30, 1, tzinfo=NY).astimezone(timezone.utc)
             self.file = []
 
@@ -43,9 +43,9 @@ class Compte(tz.FauxTC):
             return super().submit_order(r)
         if r.client_order_id in self.ids:
             raise tz.APIError('{"message":"client_order_id must be unique"}')
-        self.ids.add(r.client_order_id); assert r.side == OrderSide.SELL and r.qty <= self.q
+        self.ids.add(r.client_order_id); assert r.side == OrderSide.SELL and r.symbol == "TQQQ" and r.qty <= self.pos["TQQQ"]
         o = types.SimpleNamespace(id=len(self.ordres), status=OrderStatus.ACCEPTED, filled_avg_price=None, filled_qty=str(r.qty), side=r.side,
-                                  client_order_id=r.client_order_id, filled_at=None, submitted_at=H.t, symbol="QQQ")
+                                  client_order_id=r.client_order_id, filled_at=None, submitted_at=H.t, symbol=r.symbol)
         self.ordres.append(o); self.file.append(o); return o
 
     def get_orders(self, r):
@@ -71,7 +71,7 @@ def signaux(d, fin=390):
 
 if __name__ == "__main__":
     logging.disable(logging.CRITICAL)
-    assert lanceur.SOIR_ACTIF and bot_soir.PART_CAPITAL == 1.0
+    assert lanceur.SOIR_ACTIF and bot_soir.EXPO == 1.0
     lanceur.PROTECTION_ACTIVE = False      # tests à part : test_protection.py
     d = tz.barres_simulees(70, seed=8); ref = tz.reference(d); s = signaux(d); jours = sorted({k[0] for k in ref})
     tc = installer(d)
@@ -82,7 +82,7 @@ if __name__ == "__main__":
     ventes = [o for o in tc.ordres if o.client_order_id.startswith("soir-") and o.client_order_id.endswith("vente") and o.status == OrderStatus.FILLED]
     assert len(nuits) == sum(s[j] for j in jours) > 5 and not any("matin" in o.client_order_id or "reliquat" in o.client_order_id for o in tc.ordres)
     assert all(o.filled_at.astimezone(NY).strftime("%H:%M") == "15:59" for o in nuits) and all(o.filled_at.astimezone(NY).strftime("%H:%M") == "09:30" for o in ventes)
-    px = float(nuits[0].filled_avg_price); assert int(float(nuits[0].filled_qty)) == int(95000 // px)
+    px = float(nuits[0].filled_avg_price); assert int(float(nuits[0].filled_qty)) == int(100000 / 3 // px) and {o.symbol for o in nuits + ventes} == {"TQQQ"}
     fins = {j for j in jours if any(q for t, q in tc.base if t.astimezone(NY).date() == j)}
     print(f"ok {len(jours)} séances, {len(nuits)} achats du soir, tous revendus à l'ouverture ; zone et base inchangées"); print("  ", bot_soir.rapport()); print("  ", bz.rapport().replace("\n", " | "))
     # le programme de la zone n'est pas modifié par l'achat du soir
@@ -94,13 +94,17 @@ if __name__ == "__main__":
     tc = installer(d); tz.journee(j); tc.file = []; tz.journee(suivant); assert any("matin" in o.client_order_id for o in tc.ordres); print("ok revente perdue : soldé à 9h33")
     tc = installer(d); tz.journee(j); q = tc.q; tc.bloque = True; H.t = datetime(suivant.year, suivant.month, suivant.day, 9, 33, tzinfo=NY); bot_soir.matin(); assert tc.q == q and len(tc.file) == 1; print("ok revente en attente : pas de doublon")
     # le lendemain sans lanceur : la revente part quand même
-    tc = installer(d); tz.journee(j); H.t = datetime(suivant.year, suivant.month, suivant.day, 11, 0, tzinfo=NY); assert bz.position_qqq(tc) == 0; print("ok revente à l'ouverture même sans GitHub")
+    tc = installer(d); tz.journee(j); H.t = datetime(suivant.year, suivant.month, suivant.day, 11, 0, tzinfo=NY); assert not bz.positions(tc); print("ok revente à l'ouverture même sans GitHub")
     # zone non soldée, pouvoir d'achat nul, double passage, données trouées
     tc = installer(d); tc.q = 10; f = tc.fermeture(j); H.t = f - timedelta(minutes=1); bot_soir.achat(f); assert tc.q == 10 and not tc.ordres; print("ok zone non soldée : pas d'achat")
     tc = installer(d); tc.pouvoir = 0; H.t = f - timedelta(minutes=1); bot_soir.achat(f); assert not tc.ordres; print("ok compte déjà trop investi : pas d'achat")
     tc = installer(d); H.t = f - timedelta(minutes=1); bot_soir.achat(f); q = tc.q; vrai = tc.get_all_positions; tc.get_all_positions = lambda: []; tc.bloque = True; H.t = f - timedelta(minutes=1); bot_soir.achat(f); tc.get_all_positions = vrai
     assert tc.q == q > 0 and len(tc.ordres) == 2; print("ok double passage bloqué")
     tr = d[~((d.index.date == j) & (d.index.hour.isin([11, 12])))]; tc = installer(tr); H.t = f - timedelta(minutes=1); bot_soir.achat(f); assert not tc.ordres; print("ok données trouées : pas d'achat")
+    for vrai_, attendu in ((30000, 1), (0, 0)):          # pouvoir d'achat réel plus bas qu'annoncé : la moitié, sinon rien
+        tc = installer(d); tc.vrai_pouvoir = vrai_; H.t = f - timedelta(minutes=1); bot_soir.achat(f)
+        assert len(tc.file) == attendu and tc.refus == 2 - attendu and tc.q == (tc.q and int(float(tc.ordres[0].filled_qty))) and bool(tc.q) == bool(attendu)
+    print("ok ordre du soir refusé : moitié, puis abandon")
     # demi-séance : le soir à 12h59
     sd = signaux(d, 210); jd = next(j for j in jours if sd[j]); tc = installer(d); tc.demi = jd; tz.journee(jd); a = [o for o in tc.ordres if "achat" in o.client_order_id]
     assert len(a) == 1 and a[0].client_order_id.startswith("soir") and a[0].filled_at.astimezone(NY).strftime("%H:%M") == "12:59"; print("ok demi-séance : achat à 12h59")

@@ -1,8 +1,11 @@
-"""Robot Alpaca « zone de bruit » sur QQQ. PAPER UNIQUEMENT : ce fichier refuse de tourner en argent réel.
+"""Robot Alpaca « zone de bruit » sur le Nasdaq 100. PAPER UNIQUEMENT : ce fichier refuse de tourner en argent réel.
+
+Le signal se lit sur QQQ. L'ordre part sur TQQQ (Nasdaq x3) à la hausse et SQQQ (Nasdaq x3 inversé) à la baisse : à exposition
+égale, Alpaca bloque moins de marge que pour QQQ, et il n'y a plus de vente à découvert.
 
     python bot_zone.py --verifier     # connexion, données et niveaux de la dernière séance ; n'envoie RIEN
     python bot_zone.py --controle     # un contrôle maintenant (appelé par lanceur.py à 10h00, 10h30, ... 15h30)
-    python bot_zone.py --cloture      # solde la position QQQ (appelé à 15h58)
+    python bot_zone.py --cloture      # solde la position (appelé à 15h58)
     python bot_zone.py --rapport      # résultats depuis le début, à partir des ordres du compte
 
 La position est relue sur le compte à chaque passage : rien à sauvegarder entre deux exécutions.
@@ -30,9 +33,11 @@ from alpaca.trading.requests import GetOrdersRequest, MarketOrderRequest
 
 import zone_strategy as zs
 
-SYMBOLE = "QQQ"
-PART_CAPITAL = 1.00              # montant engagé par trade, en part du capital (choix de Jack, 30 déc. 2026). S'ajoute au robot de base,
-                                 # donc emprunté en séance : limité à 95 % du pouvoir d'achat restant, soit ~95 % du capital en pratique
+SYMBOLE = "QQQ"                  # le signal
+HAUSSE, BAISSE, LEVIER = "TQQQ", "SQQQ", 3      # ce qu'on achète (choix de Jack, 30 déc. 2026)
+TITRES = (SYMBOLE, HAUSSE, BAISSE)
+EXPO_ZONE = 2.0                  # « au maximum permis » : la marge du compte limite à ~1x avec SSO et QLD en portefeuille, ~1,4x avec un seul, ~1,9x sans
+EXPO_MAX = 2.0                   # jamais plus de 2x le capital sur le Nasdaq, quoi que dise le pouvoir d'achat
 RETARD_SIP = timedelta(minutes=16)   # l'offre gratuite d'Alpaca exclut les 15 dernières minutes du flux complet
 NY = ZoneInfo("America/New_York")
 DERNIER = None                   # dernier contrôle, pour l'app de suivi
@@ -108,11 +113,32 @@ def niveaux(dc, maintenant: datetime, minute: int) -> dict:
     return {"haut": haut, "bas": bas, "vwap": zs.vwap(b), "barres": b}
 
 
-def position_qqq(tc) -> int:
-    for p in tc.get_all_positions():
-        if p.symbol == SYMBOLE:
-            return int(round(float(p.qty)))
-    return 0
+def positions(tc) -> dict:
+    """{titre: quantité} pour ce que la zone ou l'achat du soir peuvent détenir."""
+    return {p.symbol: int(round(float(p.qty))) for p in tc.get_all_positions() if p.symbol in TITRES and round(float(p.qty))}
+
+
+def sens(pos: dict) -> int:
+    """+1 : gagne si QQQ monte, -1 : gagne s'il baisse, 0 : rien, ou un mélange anormal."""
+    s = {int(np.sign(q)) * (-1 if t == BAISSE else 1) for t, q in pos.items()}
+    return s.pop() if len(pos) == 1 else 0
+
+
+def taille(tc, dc, titre: str, expo: float, nuit: bool = False) -> tuple[int, float]:
+    """(quantité, prix) pour une exposition de `expo` fois le capital, sans dépasser 95 % de ce que la marge du titre permet."""
+    compte = tc.get_account()
+    pouvoir = float(compte.buying_power)
+    if nuit:
+        pouvoir = min(pouvoir, float(getattr(compte, "regt_buying_power", None) or pouvoir))
+    try:
+        a = tc.get_asset(titre)
+        marge = max(50.0, float(a.margin_requirement_long or 100), float(a.maintenance_margin_requirement or 100))
+    except Exception as e:
+        log.warning(f"Marge de {titre} illisible ({type(e).__name__}) : comptée à 100 %.")
+        marge = 100.0
+    prix = float(dc.get_stock_latest_trade(StockLatestTradeRequest(symbol_or_symbols=titre, feed=DataFeed.IEX))[titre].price)
+    montant = min(float(compte.equity) * min(expo, EXPO_MAX) / LEVIER, pouvoir * 0.95 * 50 / marge)      # le pouvoir d'achat suppose 50 % de marge
+    return int(montant // prix), prix
 
 
 def attendre(tc, ident, delai: int = 45):
@@ -124,25 +150,44 @@ def attendre(tc, ident, delai: int = 45):
     return o
 
 
-def ordre(tc, quantite: int, action: str, maintenant: datetime) -> bool:
-    """quantite signée. Renvoie True si l'ordre est exécuté."""
+def ordre(tc, titre: str, quantite: int, action: str, maintenant: datetime) -> bool | None:
+    """quantite signée. True : exécuté ; False : échec ; None : refusé faute de pouvoir d'achat."""
     ident = f"zone-{maintenant:%Y%m%d-%H%M}-{action}"
     try:
         o = tc.submit_order(MarketOrderRequest(
-            symbol=SYMBOLE, qty=abs(quantite), side=OrderSide.BUY if quantite > 0 else OrderSide.SELL,
+            symbol=titre, qty=abs(quantite), side=OrderSide.BUY if quantite > 0 else OrderSide.SELL,
             time_in_force=TimeInForce.DAY, client_order_id=ident))
     except APIError as e:
         if "client_order_id" in str(e):
             log.warning(f"{ident} déjà envoyé par un autre passage : rien à refaire.")
+        elif "buying power" in str(e):
+            log.warning(f"{ident} : {quantite:+d} {titre} refusé faute de pouvoir d'achat.")
+            return None
         else:
             log.error(f"Ordre {ident} refusé : {e}")
         return False
     o = attendre(tc, o.id)
     if o.status == OrderStatus.FILLED:
-        log.info(f"{ident} : {quantite:+d} {SYMBOLE} à {float(o.filled_avg_price):.2f}")
+        log.info(f"{ident} : {quantite:+d} {titre} à {float(o.filled_avg_price):.2f}")
         return True
     log.error(f"{ident} non exécuté (statut {o.status}).")
     return False
+
+
+def solder(tc, pos: dict, action: str, h: datetime) -> bool:
+    """Ferme tout ce qui est donné ; True si chaque ordre est exécuté."""
+    return all([ordre(tc, t, -q, action if len(pos) == 1 else f"{action}-{t}", h) for t, q in pos.items()])
+
+
+def entrer(tc, dc, cible: int, h: datetime):
+    titre, nom = (HAUSSE, "hausse") if cible > 0 else (BAISSE, "baisse")
+    nb, prix = taille(tc, dc, titre, EXPO_ZONE)
+    if nb < 1:
+        log.warning("Pouvoir d'achat insuffisant : pas d'entrée.")
+        return
+    log.info(f"Entrée : {nb} {titre} à ~{prix:.2f}, soit {nb * prix * LEVIER / float(tc.get_account().equity):.2f}x le capital sur le Nasdaq.")
+    if ordre(tc, titre, nb, nom, h) is None and (nb < 2 or ordre(tc, titre, nb // 2, nom + "-moitie", h) is None):
+        log.error(f"{titre} refusé deux fois faute de pouvoir d'achat : pas d'entrée.")
 
 
 def controle(prevu: datetime | None = None):
@@ -160,13 +205,18 @@ def controle(prevu: datetime | None = None):
         return
     n = niveaux(dc, maintenant, minute)
     prix = dernier_prix(dc, n["barres"], maintenant)
-    qte = position_qqq(tc)
-    if qte and minute == zs.CONTROLES[0]:        # la stratégie ne garde rien la nuit : reliquat d'une clôture manquée
-        log.warning(f"Position {qte:+d} restée ouverte depuis une séance précédente : soldée d'abord.")
-        if not ordre(tc, -qte, "reliquat", maintenant):
+    pos = positions(tc)
+    if pos and minute == zs.CONTROLES[0]:        # la stratégie ne garde rien la nuit : reliquat d'une clôture manquée
+        log.warning(f"Position {pos} restée ouverte depuis une séance précédente : soldée d'abord.")
+        if not solder(tc, pos, "reliquat", maintenant):
             return
-        qte = 0
-    avant = int(np.sign(qte))
+        pos = {}
+    if len(pos) > 1:
+        log.error(f"Deux positions à la fois sur le Nasdaq {pos} : tout est soldé.")
+        if not solder(tc, pos, "melange", maintenant):
+            return
+        pos = {}
+    avant = sens(pos)
     cible = zs.decider(avant, prix, n["haut"], n["bas"], n["vwap"])
     log.info(f"{SYMBOLE} {prix:.2f} | zone {n['bas']:.2f} - {n['haut']:.2f} | VWAP {n['vwap']:.2f} | position {avant:+d} -> {cible:+d}")
     global DERNIER
@@ -174,23 +224,17 @@ def controle(prevu: datetime | None = None):
     if cible == avant:
         return
     h = prevu.replace(minute=(570 + minute) % 60, hour=(570 + minute) // 60)
-    if qte and not ordre(tc, -qte, "sortie", h):
+    if pos and not solder(tc, pos, "sortie", h):
         return
     if cible:
         for _ in range(20):          # la sortie doit être visible sur le compte avant d'ouvrir l'autre sens
-            if position_qqq(tc) == 0:
+            if not positions(tc):
                 break
             time.sleep(1)
         else:
             log.error("La position précédente n'est pas soldée : pas de nouvelle entrée.")
             return
-        compte = tc.get_account()
-        montant = min(float(compte.equity) * PART_CAPITAL, float(compte.buying_power) * 0.95)
-        nb = int(montant // prix)
-        if nb < 1:
-            log.warning("Pouvoir d'achat insuffisant : pas d'entrée.")
-            return
-        ordre(tc, cible * nb, "achat" if cible > 0 else "vente", h)
+        entrer(tc, dc, cible, h)
 
 
 def cloture():
@@ -199,14 +243,14 @@ def cloture():
         log.info("Marché fermé : aucune action.")
         return
     for essai in range(3):
-        qte = position_qqq(tc)
-        if qte == 0:
-            log.info("Aucune position QQQ : journée terminée à plat.")
+        pos = positions(tc)
+        if not pos:
+            log.info("Aucune position sur le Nasdaq : journée terminée à plat.")
             return
-        ordre(tc, -qte, f"fin{essai}", datetime.now(NY))
+        solder(tc, pos, f"fin{essai}", datetime.now(NY))
         time.sleep(2)
-    if position_qqq(tc):
-        log.error("ATTENTION : la position QQQ n'a pas pu être soldée avant la clôture.")
+    if positions(tc):
+        log.error("ATTENTION : la position sur le Nasdaq n'a pas pu être soldée avant la clôture.")
         sys.exit(1)
 
 
@@ -214,7 +258,7 @@ def rapport() -> str:
     tc, _ = clients()
     ordres, jusqua = [], None
     while True:
-        lot = tc.get_orders(GetOrdersRequest(status=QueryOrderStatus.CLOSED, limit=500, symbols=[SYMBOLE], until=jusqua))
+        lot = tc.get_orders(GetOrdersRequest(status=QueryOrderStatus.CLOSED, limit=500, symbols=list(TITRES), until=jusqua))
         ordres += lot
         if len(lot) < 500:
             break
@@ -250,8 +294,9 @@ def verifier():
         log.info(f"Marge {s} : " + ", ".join(f"{k} {v}" for k, v in x.model_dump().items() if "margin" in k))
     log.info("Positions : " + (", ".join(f"{p.symbol} {float(p.market_value) / float(compte.equity):.0%}" for p in tc.get_all_positions()) or "aucune")
              + " (en part du capital)")
-    actif = tc.get_asset(SYMBOLE)
-    log.info(f"{SYMBOLE} : négociable {actif.tradable}, vendable à découvert {actif.shortable}")
+    for t in (HAUSSE, BAISSE):
+        nb, px = taille(tc, dc, t, EXPO_ZONE)
+        log.info(f"{t} : négociable {tc.get_asset(t).tradable} ; la zone achèterait {nb} titres à ~{px:.2f}, soit {nb * px * LEVIER / float(compte.equity):.2f}x le capital sur le Nasdaq")
     maintenant = datetime.now(NY)
     d = minutes(dc, maintenant - timedelta(days=40), datetime.now(timezone.utc) - RETARD_SIP, DataFeed.SIP)
     jours = [(j, g.set_index("minute")) for j, g in d.groupby("jour")]

@@ -39,25 +39,26 @@ Le dossier `quantconnect/` contient les algorithmes à coller dans un projet Qua
 
 Le robot `bot.py` n'exécute que la stratégie RSI(2) d'origine ; il n'est branché sur aucune de ces autres stratégies.
 
-## Robot : zone de bruit sur QQQ (paper, actif depuis le 30 déc. 2026)
+## Robot : zone de bruit sur le Nasdaq (paper, actif depuis le 30 déc. 2026)
 
 Il tourne par-dessus le robot de base. Pour le couper : `ZONE_ACTIVE = False` dans `lanceur.py`.
 
 `bot_zone.py` applique la stratégie publiée par Zarattini, Aziz et Barbon (2024) : toutes les 30 minutes de 10h00 à 15h30,
-achat si QQQ sort par le haut de son amplitude moyenne des 14 dernières séances, vente à découvert s'il en sort par le bas,
-sortie si le prix revient, et toujours avant la clôture. Il engage 100 % du capital par trade (`PART_CAPITAL`), emprunté pendant
-la séance seulement et limité à 95 % du pouvoir d'achat restant. Le dernier jour de la semaine ou du mois, il solde à 15h49
+pari sur la hausse si QQQ sort par le haut de son amplitude moyenne des 14 dernières séances, sur la baisse s'il en sort par le bas,
+sortie si le prix revient, et toujours avant la clôture. Le signal vient de QQQ, l'ordre part sur TQQQ (hausse) ou SQQQ (baisse) :
+Alpaca bloque 75 % de marge pour une exposition de 3x, contre 50 % pour 1x avec QQQ. La taille est le maximum permis, soit environ
+1x le capital avec SSO et QLD en portefeuille (bloqués à 100 %), 1,4x avec un seul, 1,9x sans, et jamais plus de 2x (`EXPO_MAX`). Le dernier jour de la semaine ou du mois, il solde à 15h49
 pour laisser la place au rééquilibrage de Dual Momentum.
 Il refuse de tourner si `PAPER_TRADING=false`.
 
 - `zone_strategy.py` : les calculs ; `test_zone.py` : les tests hors ligne ; `backtest_zone.py` : QQQ depuis 2016.
 - Résultats à tout moment : Actions → « Robots paper » → Run workflow → `rapport`.
 
-## Robot : achat du soir sur QQQ (paper, actif depuis le 30 déc. 2026)
+## Robot : achat du soir sur le Nasdaq (paper, actif depuis le 30 déc. 2026)
 
-`bot_soir.py` : si QQQ finit dans les 20 % du bas de sa journée, achat à 15h59 et revente à l'ouverture suivante (~45 nuits par an).
+`bot_soir.py` : si QQQ finit dans les 20 % du bas de sa journée, achat de TQQQ à 15h59 et revente à l'ouverture suivante (~45 nuits par an).
 La revente est déposée chez Alpaca dès la clôture, elle part donc même si GitHub ne démarre pas le lendemain.
-Il engage 100 % du capital, emprunté pour la nuit (payant) et limité à 95 % du pouvoir d'achat. Pour le couper : `SOIR_ACTIF = False` dans `lanceur.py`.
+Il vise 1x le capital sur le Nasdaq (`EXPO`), soit un tiers du compte en TQQQ, emprunté pour la nuit (payant). Pour le couper : `SOIR_ACTIF = False` dans `lanceur.py`.
 Tests hors ligne : `test_soir.py`. Il refuse aussi de tourner si `PAPER_TRADING=false`.
 
 ## Robot : protection krach (paper, actif depuis le 30 déc. 2026)
