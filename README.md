@@ -67,6 +67,14 @@ C'est une assurance : elle amortit les krachs rapides (2020, 2025), pas les bais
 Si le VIX est illisible ce jour-là, la position ne change pas. Pour la couper : `PROTECTION_ACTIVE = False` dans `lanceur.py`.
 Tests hors ligne : `test_protection.py`. Elle refuse aussi de tourner si `PAPER_TRADING=false`.
 
+## App de suivi pour iPhone
+
+`docs/` contient une app web (compte, courbe, régime, stratégies, ordres, alertes). Lecture seule : aucune clé dedans, elle ne peut passer aucun ordre.
+`suivi.py` prépare les données (`regime.py` pour le régime), `lanceur.py` les publie sur la branche `donnees` toutes les 5 minutes en séance, toutes les
+heures sinon. Elles sont publiques, comme le dépôt : à revoir avant tout passage en argent réel.
+`notif.py` envoie les notifications (problèmes, perf du mois, ordres). La clé d'envoi est dérivée de la clé Alpaca : si celle-ci change, il faut les réactiver
+dans l'app. Tests hors ligne : `test_app.py`.
+
 ## Automatisation
 
 `lanceur.py` (workflow « Robots paper ») attend la bonne heure de New York et lance chaque robot. GitHub oubliant souvent ses
