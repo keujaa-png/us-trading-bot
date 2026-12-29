@@ -145,6 +145,9 @@ def run(check_window=False, dry_run=False, force=False):
 
     if not positions and not d["rebalance"]:
         d["rebalance"], d["reason"] = True, "premier lancement (aucune position de la stratégie)"
+    exposure, target = sum(positions.values()) / equity, sum(d["targets"].values())
+    if not d["rebalance"] and exposure > target + 0.15:   # n'arrive qu'après une anomalie, comme le double achat du 3 déc. 2026
+        d["rebalance"], d["reason"] = True, f"exposition anormale ({exposure:.0%} du capital au lieu de {target:.0%})"
     if not d["rebalance"]:
         log.info("Ni fin de semaine avec changement de tendance, ni fin de mois : aucun ordre aujourd'hui.")
         return
