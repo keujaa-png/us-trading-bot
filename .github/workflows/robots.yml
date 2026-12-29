@@ -1,5 +1,5 @@
 name: Robots paper
-# Fait tourner les deux robots pendant la séance de New York (voir lanceur.py).
+# Fait tourner les robots pendant la séance de New York (voir lanceur.py).
 # GitHub retarde ses déclenchements de plusieurs heures : on en demande un toutes les 30 min, le premier qui arrive
 # après 4h00 à New York attend lui-même les bonnes heures, les autres s'arrêtent aussitôt.
 # Ne démarre tout seul que si le dépôt est PUBLIC : une séance dure 6 h, ce qui épuiserait en quelques jours
@@ -39,7 +39,7 @@ jobs:
           cache: pip
       - run: pip install -q "alpaca-py>=0.35.0" "pandas>=2.2.0" "numpy>=1.26.0" python-dotenv requests tzdata
       - if: ${{ inputs.mode == 'verifier' }}
-        run: python bot_zone.py --verifier
+        run: python bot_zone.py --verifier && python bot_soir.py --verifier
       - if: ${{ inputs.mode == 'backtest' }}
         run: python backtest_zone.py 2016
       - if: ${{ inputs.mode == 'combine' }}
@@ -53,7 +53,7 @@ jobs:
       - if: ${{ inputs.mode == 'trois' }}
         run: python backtest_trois.py
       - if: ${{ inputs.mode == 'rapport' }}
-        run: python bot_zone.py --rapport
+        run: python bot_zone.py --rapport && python bot_soir.py --rapport
       - id: seance
         if: ${{ github.event_name == 'schedule' || inputs.mode == 'seance' }}
         run: python lanceur.py --max 330

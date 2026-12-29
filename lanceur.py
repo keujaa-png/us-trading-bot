@@ -1,16 +1,19 @@
 """Chef d'orchestre des robots pendant la séance de New York.
 
 Depuis le 30 déc. 2026, la zone de bruit (bot_zone.py) tourne par-dessus Dual Momentum + tendance (bot_base.py).
-ZONE_ACTIVE = False la coupe sans toucher au reste.
+L'achat du soir (bot_soir.py) prend le relais entre la clôture et l'ouverture suivante.
+ZONE_ACTIVE = False ou SOIR_ACTIF = False coupe l'un ou l'autre sans toucher au reste.
 
 GitHub déclenche ses tâches planifiées avec plusieurs heures de retard. Ce script est donc lancé en avance
 (n'importe quand après 4h00 à New York), puis il attend lui-même les bonnes heures :
+    9h33                    : vérifie que l'achat de la veille au soir est revendu
     10h00, 10h30 ... 15h30 : contrôle de la zone de bruit (QQQ)
     10 min avant la clôture : Dual Momentum (bot_base.py)
     15h58                   : la zone de bruit solde sa position (dès 15h49 le dernier jour de la semaine ou du mois,
                               pour laisser tout le pouvoir d'achat au rééquilibrage de Dual Momentum)
+    15h59                   : achat du soir si QQQ finit près de son plus bas
 Il s'arrête au bout de --max minutes et écrit suite=oui si la séance n'est pas finie.
-Les jours de clôture anticipée, la zone de bruit ne trade pas.
+Les jours de clôture anticipée, la zone de bruit ne trade pas ; les deux autres suivent l'heure de clôture.
 """
 import logging
 import os
@@ -21,10 +24,12 @@ from datetime import datetime, timedelta
 
 from alpaca.trading.requests import GetCalendarRequest
 
+import bot_soir
 import bot_zone as bz
 
 log = logging.getLogger("Lanceur")
 ZONE_ACTIVE = True                     # False pour couper la zone de bruit (QQQ)
+SOIR_ACTIF = True                      # False pour couper l'achat du soir (QQQ)
 TOLERANCE = timedelta(minutes=8)       # au-delà, un rendez-vous manqué est abandonné
 
 
@@ -42,6 +47,9 @@ def programme(ouverture: datetime, fermeture: datetime, reequilibrage: bool = Fa
             p.append((ouverture + timedelta(minutes=m), "zone", bz.controle))
         for avant in ([11, 2] if reequilibrage else [2]):      # le second passage ne fait rien si tout est déjà soldé
             p.append((fermeture - timedelta(minutes=avant), "zone-fin", lambda t: bz.cloture()))
+    if SOIR_ACTIF:
+        p.append((ouverture + timedelta(minutes=3), "soir-vente", bot_soir.matin))
+        p.append((fermeture - timedelta(minutes=1), "soir-achat", lambda t: bot_soir.achat(fermeture)))
     return sorted(p, key=lambda x: x[0])
 
 
@@ -90,13 +98,11 @@ def principal(max_minutes: int, maintenant=lambda: datetime.now(bz.NY), dormir=t
         except Exception:
             log.exception(f"{heure:%H:%M} {nom} : erreur, on continue.")
     log.info("Séance terminée.")
-    if not ZONE_ACTIVE:
-        return suite("non")
-    resume = bz.rapport()
+    resume = "\n".join([bz.rapport()] * ZONE_ACTIVE + [bot_soir.rapport()] * SOIR_ACTIF)
     log.info(resume)
     if os.getenv("GITHUB_STEP_SUMMARY"):
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
-            f.write("### Zone de bruit (paper)\n" + resume.replace("\n", "  \n") + "\n")
+            f.write("### Robots QQQ (paper)\n" + resume.replace("\n", "  \n") + "\n")
     suite("non")
     if echec:
         sys.exit("La position QQQ est restée ouverte après la clôture.")      # exécution en rouge sur GitHub
