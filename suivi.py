@@ -118,6 +118,15 @@ def dernier_controle(maintenant):
     return bz.DERNIER
 
 
+def completer(jours: list, capital: float, seances: list, maintenant) -> list:
+    """Dernier point de la courbe : la séance en cours, en direct, ou la dernière séance finie tant qu'Alpaca ne l'a pas ajoutée (la nuit suivante)."""
+    ouverte = maintenant.hour * 60 + maintenant.minute >= 570
+    faites = [str(s) for s in seances if s < maintenant.date() or s == maintenant.date() and ouverte]
+    if not faites or faites[-1] < str(maintenant.date()) and any(x[0] >= faites[-1] for x in jours):
+        return jours
+    return [x for x in jours if x[0] < faites[-1]] + [(faites[-1], round(capital, 2))]
+
+
 def etat(prochain=None) -> dict:
     tc, dc = bz.clients()
     maintenant = datetime.now(bz.NY)
@@ -129,10 +138,8 @@ def etat(prochain=None) -> dict:
     debut = premier.astimezone(bz.NY).strftime("%Y-%m-%d") if premier else maintenant.strftime("%Y-%m-%d")
     avant = [x for x in jours if x[0] < debut][-1:]
     jours = avant + [x for x in jours if x[0] >= debut]
-    aujourdhui = maintenant.strftime("%Y-%m-%d")
-    seance = [c for c in tc.get_calendar(GetCalendarRequest(start=maintenant.date(), end=maintenant.date())) if c.date == maintenant.date()]
-    if seance and maintenant.hour * 60 + maintenant.minute >= 570:
-        jours = [x for x in jours if x[0] != aujourdhui] + [(aujourdhui, round(capital, 2))]      # le jour en cours, en direct
+    seances = [c.date for c in tc.get_calendar(GetCalendarRequest(start=maintenant.date() - timedelta(days=12), end=maintenant.date()))]
+    jours = completer(jours, capital, seances, maintenant)
     a = datetime.fromisoformat(jours[0][0]) if jours else maintenant
     d = dc.get_stock_bars(StockBarsRequest(symbol_or_symbols="SPY", timeframe=TimeFrame.Day, start=a, adjustment=Adjustment.ALL, feed=DataFeed.IEX)).df
     spy = [(t.astimezone(bz.NY).strftime("%Y-%m-%d"), round(float(v), 2)) for (_, t), v in d["close"].items()]

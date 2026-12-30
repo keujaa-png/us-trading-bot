@@ -33,6 +33,10 @@ if __name__ == "__main__":
     print("ok gains rangés par stratégie")
     m = suivi.mois([("2026-12-02", 100000), ("2026-12-31", 99000), ("2027-01-04", 98000), ("2027-01-29", 103950)], [("2026-12-02", 600), ("2026-12-31", 606), ("2027-01-29", 600)])
     assert [(x["m"], x["p"]) for x in m] == [("2026-12", -0.01), ("2027-01", 0.05)]; print("ok perf par mois")
+    # dernier point de la courbe : la nuit, la séance de la veille manque encore chez Alpaca ; en séance, le point du jour est en direct
+    s = [date(2026, 12, 28), date(2026, 12, 29), date(2026, 12, 30)]; h = [("2026-12-24", 98344.0), ("2026-12-28", 98561.0)]; q = lambda j, hh, mm=0: datetime(2026, 12, j, hh, mm, tzinfo=lanceur.bz.NY)
+    assert suivi.completer(h, 99020, s, q(30, 2)) == h + [("2026-12-29", 99020)] == suivi.completer(h, 99020, s[:2], q(29, 20)) and suivi.completer(h + [("2026-12-29", 99027.0)], 99020, s, q(30, 9, 29))[-1] == ("2026-12-29", 99027.0)
+    assert suivi.completer(h + [("2026-12-29", 99027.0)], 99100, s, q(30, 9, 30)) == h + [("2026-12-29", 99027.0), ("2026-12-30", 99100)] and suivi.completer(h, 98500, s[:1], datetime(2026, 12, 27, 12, tzinfo=lanceur.bz.NY)) == h; print("ok dernier point de la courbe, de nuit comme en séance")
     # abonnement chiffré par le vrai code de l'app, ouvert par le vrai code du robot
     app = open("docs/app.js").read(); f = re.search(r"const b64 = .*?;\n", app).group(0) + re.search(r"async function sceller.*?\n}\n", app, re.S).group(0)
     abo = {"endpoint": "https://web.push.apple.com/abc", "keys": {"p256dh": "k", "auth": "a"}, "genres": ["bugs", "mois"]}
