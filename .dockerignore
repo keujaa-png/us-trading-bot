@@ -1,0 +1,5 @@
+**/.env*
+**/mot_de_passe*
+**/etat
+.git
+**/__pycache__

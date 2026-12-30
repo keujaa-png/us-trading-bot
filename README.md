@@ -70,6 +70,12 @@ C'est une assurance : elle amortit les krachs rapides (2020, 2025), pas les bais
 Si le VIX est illisible ce jour-là, la position ne change pas ; si c'est le S&P 500, elle reste entre 10 et 20 %. Pour la couper : `PROTECTION_ACTIVE = False` dans `lanceur.py`.
 Tests hors ligne : `test_protection.py`. Elle refuse aussi de tourner si `PAPER_TRADING=false`.
 
+## Version Interactive Brokers
+
+`ibkr.py` remplace le compte Alpaca par un compte IBKR (`COURTIER=ibkr`), `serveur.py` fait tourner les robots sans GitHub, `ibkr-serveur/` contient
+l'installation et le mode d'emploi. Paper par défaut ; l'argent réel est refusé tant que le titulaire n'a pas écrit le numéro du compte sur son serveur.
+Tests hors ligne : `test_ibkr.py`.
+
 ## App de suivi pour iPhone
 
 `docs/` contient une app web (compte, courbe, régime, stratégies, ordres, alertes). Lecture seule : aucune clé dedans, elle ne peut passer aucun ordre.

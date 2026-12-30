@@ -19,6 +19,7 @@ import pandas as pd
 import requests
 from dotenv import load_dotenv
 
+from alpaca.common.exceptions import APIError
 from alpaca.data.enums import Adjustment, DataFeed
 from alpaca.data.historical import StockHistoricalDataClient
 from alpaca.data.requests import StockBarsRequest, StockLatestTradeRequest
@@ -112,11 +113,15 @@ def run(check_window=False, dry_run=False, force=False):
     paper = os.getenv("PAPER_TRADING", "true").lower() != "false"
     if check_window and not wait_for_window():
         return
-    mode = ("PAPER" if paper else "LIVE (ARGENT RÉEL)") + (" - DRY RUN" if dry_run else "")
+    chez_ibkr = os.getenv("COURTIER", "alpaca").strip().lower() == "ibkr"
+    mode = ("IBKR" if chez_ibkr else "PAPER" if paper else "LIVE (ARGENT RÉEL)") + (" - DRY RUN" if dry_run else "")
     log.info(f"=== Stratégie base ({mode}) | NY {datetime.now(NY):%Y-%m-%d %H:%M} ===")
 
     tc = TradingClient(key, secret, paper=paper)
     dc = StockHistoricalDataClient(key, secret)
+    if chez_ibkr:
+        import ibkr
+        tc = ibkr.compte(TradingClient(key, secret, paper=True), dc, client=72)      # 71 est pris par lanceur.py, qui appelle ce programme
     if not tc.get_clock().is_open:
         if not dry_run:
             log.info("Marché US fermé. Aucune action.")
@@ -162,20 +167,27 @@ def run(check_window=False, dry_run=False, force=False):
 
     done = []
     for sym, amount in orders:  # ventes d'abord (montants négatifs), puis achats
-        if amount < 0:
-            if sym not in d["targets"]:
+        try:
+            if amount < 0 and sym not in d["targets"]:
                 order = tc.close_position(sym)
-            else:
+            elif amount < 0:
                 order = tc.submit_order(MarketOrderRequest(symbol=sym, notional=abs(amount), side=OrderSide.SELL, time_in_force=TimeInForce.DAY,
                                                            client_order_id=order_id(sym, OrderSide.SELL)))
-        else:
-            bp = float(tc.get_account().buying_power)
-            amount = round(min(amount, bp * 0.98), 2)
-            if amount < 10:
-                log.warning(f"Pouvoir d'achat insuffisant pour {sym}.")
-                continue
-            order = tc.submit_order(MarketOrderRequest(symbol=sym, notional=amount, side=OrderSide.BUY, time_in_force=TimeInForce.DAY,
-                                                       client_order_id=order_id(sym, OrderSide.BUY)))
+            else:
+                bp = float(tc.get_account().buying_power)
+                amount = round(min(amount, bp * 0.98), 2)
+                if amount < 10:
+                    log.warning(f"Pouvoir d'achat insuffisant pour {sym}.")
+                    continue
+                order = tc.submit_order(MarketOrderRequest(symbol=sym, notional=amount, side=OrderSide.BUY, time_in_force=TimeInForce.DAY,
+                                                           client_order_id=order_id(sym, OrderSide.BUY)))
+        except APIError as e:           # un titre refusé ne doit pas empêcher les autres de passer
+            if type(e).__name__ == "TropPetit":
+                log.info(f"{e} Laissé tel quel.")
+            else:
+                log.error(f"Ordre {sym} {amount:+,.0f}$ refusé : {e}")
+                done.append(f"{sym} {amount:+,.0f}$ (refusé)")
+            continue
         filled = wait_for_fill(tc, order.id)
         done.append(f"{sym} {amount:+,.0f}$ ({filled.status.value})")
         log.info(f"Ordre {done[-1]}")

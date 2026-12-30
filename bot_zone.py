@@ -1,4 +1,4 @@
-"""Robot Alpaca « zone de bruit » sur le Nasdaq 100. PAPER UNIQUEMENT : ce fichier refuse de tourner en argent réel.
+"""Robot « zone de bruit » sur le Nasdaq 100. Sur Alpaca : PAPER UNIQUEMENT. Avec COURTIER=ibkr, le compte et les ordres passent par ibkr.py.
 
 Le signal se lit sur QQQ. L'ordre part sur TQQQ (Nasdaq x3) à la hausse et SQQQ (Nasdaq x3 inversé) à la baisse : à exposition
 égale, Alpaca bloque moins de marge que pour QQQ, et il n'y a plus de vente à découvert.
@@ -53,7 +53,11 @@ def clients():
     if os.getenv("PAPER_TRADING", "true").strip().lower() == "false":
         sys.exit("PAPER_TRADING=false : ce robot est en test et ne tourne qu'en paper. Arrêt.")
     cle, secret = os.environ["ALPACA_API_KEY"], os.environ["ALPACA_SECRET_KEY"]
-    return TradingClient(cle, secret, paper=True), StockHistoricalDataClient(cle, secret)
+    marche, donnees = TradingClient(cle, secret, paper=True), StockHistoricalDataClient(cle, secret)
+    if os.getenv("COURTIER", "alpaca").strip().lower() == "ibkr":
+        import ibkr
+        return ibkr.compte(marche, donnees), donnees
+    return marche, donnees
 
 
 def minutes(dc, debut: datetime, fin: datetime, flux: DataFeed) -> pd.DataFrame:

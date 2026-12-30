@@ -1,0 +1,41 @@
+# Deux programmes : la passerelle officielle d'IBKR et les robots. Aucun port n'est ouvert vers l'extérieur.
+name: robots-ibkr
+services:
+  passerelle:
+    # Version figée : à partir du 10/01/2027, les versions suivantes de cette image changent de réglages.
+    image: ghcr.io/gnzsnz/ib-gateway:10.50.1l
+    restart: always
+    environment:
+      TWS_USERID: ${IBKR_IDENTIFIANT}
+      TWS_PASSWORD_FILE: /run/secrets/ibkr_mot_de_passe
+      TRADING_MODE: ${IBKR_MODE:-paper}
+      READ_ONLY_API: "no"
+      TIME_ZONE: America/New_York
+      TZ: America/New_York
+      AUTO_RESTART_TIME: "07:30 PM"          # redémarrage quotidien, bourse fermée
+      TWS_COLD_RESTART: "19:00"              # dimanche 19h à New York = lundi 8h à Hong Kong (7h l'été) : connexion à valider sur le téléphone
+      TWOFA_TIMEOUT_ACTION: restart
+      RELOGIN_AFTER_TWOFA_TIMEOUT: "yes"
+      EXISTING_SESSION_DETECTED_ACTION: primary
+      ALLOW_BLIND_TRADING: "yes"             # les prix viennent d'Alpaca, pas d'IBKR
+      BYPASS_WARNING: ${IBKR_SANS_PRECAUTIONS:-no}      # « yes » lève les limites de taille d'IBKR sur les ordres de l'API ; voir LISEZMOI.md
+    secrets: [ibkr_mot_de_passe]
+  robots:
+    build:
+      context: ..
+      dockerfile: ibkr-serveur/Dockerfile
+    restart: unless-stopped
+    depends_on: [passerelle]
+    environment:
+      IBKR_HOTE: passerelle
+      IBKR_PORT: ${IBKR_PORT:-4004}          # 4004 : paper ; 4003 : argent réel
+      IBKR_COMPTE: ${IBKR_COMPTE:-}
+      IBKR_COMPTE_REEL: ${IBKR_COMPTE_REEL:-}
+      ALPACA_API_KEY: ${ALPACA_API_KEY}
+      ALPACA_SECRET_KEY: ${ALPACA_SECRET_KEY}
+      SURVEILLANCE_URL: ${SURVEILLANCE_URL:-}
+    volumes:
+      - ./etat:/app/etat
+secrets:
+  ibkr_mot_de_passe:
+    file: ./mot_de_passe.txt

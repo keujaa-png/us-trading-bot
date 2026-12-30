@@ -1,0 +1,57 @@
+# Les robots sur Interactive Brokers
+
+Les quatre robots, avec les mêmes règles que sur Alpaca. Les prix et les signaux viennent d'Alpaca (gratuit), le compte et les ordres d'IBKR.
+
+## Ce qu'il faut
+
+1. **Un compte IBKR réservé aux robots**, sur marge, vide au départ. Un second compte s'ouvre depuis le premier, dans le portail client.
+   Les robots se règlent sur la valeur totale du compte et vendent tout QQQ, TQQQ et SQQQ qu'ils y trouvent : ne le partage pas.
+2. **Un identifiant réservé aux robots** (portail client → Paramètres → Utilisateurs), avec le droit de trader mais pas celui de retirer de l'argent.
+   Avec ton identifiant habituel, ouvrir l'application IBKR pourrait couper les robots.
+3. **Les autorisations** « actions US » et « ETF complexes ou à effet de levier » (TQQQ, SQQQ, SSO, QLD, VIXY).
+4. **Des dollars** sur le compte. Si tu verses des HKD, convertis-les, sinon IBKR te prête des dollars avec intérêts.
+5. **Un serveur** Ubuntu 24.04 avec 4 Go de mémoire, allumé en permanence.
+6. **healthchecks.io** (gratuit, conseillé) : un « check » avec une période de 5 minutes et une tolérance de 45 minutes. Il t'écrit si les robots s'arrêtent ou signalent une erreur.
+
+## Installer, en paper
+
+```bash
+git clone -b ibkr https://github.com/keujaa-png/us-trading-bot robots
+sudo bash robots/ibkr-serveur/installer.sh
+```
+
+Le script demande les identifiants paper (ils restent sur le serveur), vérifie le compte et chaque titre, puis démarre les robots.
+
+## Passer en argent réel
+
+```bash
+sudo bash robots/ibkr-serveur/reel.sh
+```
+
+Il demande le numéro du compte, l'identifiant réel, affiche la vérification, puis attend que tu écrives OUI. Sans cela, le code refuse tout compte réel.
+
+## Chaque semaine
+
+Le lundi vers 8h à Hong Kong (7h l'été), IBKR demande une validation sur ton téléphone. Sans elle, les robots ne tradent pas de la semaine.
+
+## Au quotidien
+
+| Besoin | Commande, dans `robots/ibkr-serveur` |
+| --- | --- |
+| Voir ce qu'ils font | `sudo docker compose logs -f robots` |
+| Les arrêter (positions gardées) | `sudo docker compose stop robots` |
+| Les relancer | `sudo docker compose start robots` |
+| Vérifier le compte, sans ordre | `sudo docker compose run --rm robots python ibkr.py --verifier` |
+
+Tout vendre : dans l'application IBKR, après avoir arrêté les robots.
+
+## Garde-fous
+
+- Compte réel refusé sans son numéro exact ; compte qui contient déjà des titres refusé au premier démarrage.
+- Jamais de vente à découvert, jamais deux fois le même ordre, aucun achat au-delà de 105 % du capital, simulation de marge chez IBKR avant chaque achat.
+- Si IBKR ne répond pas à un ordre en 10 secondes, il est annulé.
+- Le code du serveur ne se met pas à jour tout seul : une modification du dépôt ne touche jamais l'argent réel sans une nouvelle installation.
+- Rien n'est publié : l'app iPhone ne montre que le compte paper Alpaca.
+
+IBKR a aussi ses propres limites de taille sur les ordres automatiques. Si un ordre est refusé pour cette raison (« precautionary settings »), tu peux les lever avec
+`IBKR_SANS_PRECAUTIONS=yes` dans `.env`. Les garde-fous ci-dessus restent, ceux d'IBKR disparaissent.

@@ -5,3 +5,7 @@ __pycache__/
 *.pkl
 alertes.md
 etat.json
+ibkr-serveur/.env*
+ibkr-serveur/mot_de_passe*.txt
+ibkr-serveur/etat/
+etat/
