@@ -4,11 +4,11 @@ Les quatre robots, avec les mêmes règles que sur Alpaca. Les prix et les signa
 
 ## Ce qu'il faut
 
-1. **Un compte IBKR réservé aux robots**, sur marge, vide au départ. Un second compte s'ouvre depuis le premier, dans le portail client.
+1. **Un compte IBKR réservé aux robots**, sur marge, vide au départ. Portail client → icône utilisateur → Settings → Open an Additional Account.
    Les robots se règlent sur la valeur totale du compte et vendent tout QQQ, TQQQ et SQQQ qu'ils y trouvent : ne le partage pas.
-2. **Un identifiant réservé aux robots** (portail client → Paramètres → Utilisateurs), avec le droit de trader mais pas celui de retirer de l'argent.
-   Avec ton identifiant habituel, ouvrir l'application IBKR pourrait couper les robots.
-3. **Les autorisations** « actions US » et « ETF complexes ou à effet de levier » (TQQQ, SQQQ, SSO, QLD, VIXY).
+2. **Un second identifiant, créé sur ce compte** (Settings → Users & Access Rights), avec le droit de trader mais pas celui de retirer de l'argent.
+   IBKR n'accepte qu'une session par identifiant : avec le tien, ouvrir l'application IBKR couperait les robots.
+3. **Les autorisations** de trading (Settings → Trading Permissions) : actions US, et « Complex or Leveraged Exchange Traded Products » pour TQQQ, SQQQ, SSO, QLD et VIXY.
 4. **Des dollars** sur le compte. Si tu verses des HKD, convertis-les, sinon IBKR te prête des dollars avec intérêts.
 5. **Un serveur** Ubuntu 24.04 avec 4 Go de mémoire, allumé en permanence.
 6. **healthchecks.io** (gratuit, conseillé) : un « check » avec une période de 5 minutes et une tolérance de 45 minutes. Il t'écrit si les robots s'arrêtent ou signalent une erreur.
