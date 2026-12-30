@@ -62,6 +62,7 @@ def abonnes() -> list:
     if r.status_code == 404:
         return []
     r.raise_for_status()
+    r = suivi._gh("GET", f"git/blobs/{r.json()['sha']}"); r.raise_for_status()      # « contents » prend parfois ce fichier chiffré pour du texte et l'abîme
     b = base64.b64decode(r.json()["content"])
     return json.loads(AESGCM(_derive(b"abonnes v1")).decrypt(b[:12], b[12:], None))
 

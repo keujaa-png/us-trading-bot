@@ -55,7 +55,8 @@ if __name__ == "__main__":
     suivi._gh = lambda meth, ch, **k: rep(issues) if ch.startswith("issues?") else (faits.append((ch, k["state_reason"])), rep({}))[1] if meth == "PATCH" else rep({}, 404)
     suivi.deposer = lambda nom, c, msg: garde.append((nom, c)); vrai = notif.envoyer; notif.envoyer = lambda *a, seulement=None, **k: len(seulement or [])
     assert notif.demandes() == 1 and faits == [("issues/2", "completed"), ("issues/4", "not_planned")] and garde[0][0] == "abonnes.bin" and b"apple" not in garde[0][1]
-    suivi._gh = lambda *a, **k: rep({"content": base64.b64encode(garde[0][1]).decode()}); assert notif.abonnes() == [abo]; print("ok abonnements : propriétaire seulement, gardés chiffrés")
+    abime = base64.b64encode(garde[0][1].decode("utf-16-be", "replace").encode()).decode()      # GitHub réencode parfois le fichier chiffré : seul le blob est exact
+    suivi._gh = lambda meth, ch, **k: rep({"sha": "abc", "content": abime} if ch.startswith("contents/") else {"content": base64.b64encode(garde[0][1]).decode()} if ch == "git/blobs/abc" else {}); assert notif.abonnes() == [abo]; print("ok abonnements : propriétaire seulement, gardés chiffrés")
     # perf du mois envoyée au soir du dernier jour seulement ; ordres neufs annoncés une fois
     envois = []; notif.envoyer = lambda g, t, c, *a, **k: envois.append((g, t, c)); os.environ["GH_TOKEN"] = "essai"
     base = {"mois": [{"m": "2026-12", "p": -0.0051, "spy": 0.004}], "compte": {"capital": 99490}, "jours": [["2026-12-02", 100000]], "ordres": []}; suivi.publier = lambda p: base
