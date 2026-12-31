@@ -34,6 +34,7 @@ PAPER = "https://paper-api.alpaca.markets/v2"
 DEPOT = os.getenv("GITHUB_REPOSITORY", "keujaa-png/us-trading-bot")
 NOMS = ("base", "zone", "soir", "protection")
 RETENUE = 0.30          # impôt américain prélevé à la source sur les dividendes d'un résident de Hong Kong (pas de convention fiscale)
+EXONERES = {"BIL", "IEF"}       # intérêts de bons du Trésor (« qualified interest income », ~100 % selon State Street et iShares) : pas de retenue
 
 
 def _gh(methode, chemin, **corps):
@@ -141,7 +142,7 @@ def dividendes(ordres, annonces, credites, aujourdhui) -> list:
             continue
         q = sum(float(o.filled_qty or 0) * (1 if o.side == OrderSide.BUY else -1) for o in ordres if o.symbol == a.symbol and o.filled_at and o.filled_at.astimezone(bz.NY).date() < a.ex_date)
         if q > 1e-6 and not any(c["symbol"] == a.symbol and str(a.ex_date) <= c["date"] <= str(a.payable_date + timedelta(days=7)) for c in credites):
-            out.append({"s": a.symbol, "ex": str(a.ex_date), "j": str(a.payable_date), "q": round(q, 4), "taux": float(a.rate), "net": round(q * float(a.rate) * (1 - RETENUE), 2)})
+            out.append({"s": a.symbol, "ex": str(a.ex_date), "j": str(a.payable_date), "q": round(q, 4), "taux": float(a.rate), "net": round(q * float(a.rate) * (1 if a.symbol in EXONERES else 1 - RETENUE), 2)})
     return sorted(out, key=lambda x: (x["j"], x["s"]))
 
 
