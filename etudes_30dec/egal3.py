@@ -2,6 +2,7 @@ import sys,io as _io
 _o=sys.stdout; sys.stdout=_io.StringIO()
 from egal2 import *
 sys.stdout=_o
+MARGE['UPRO']=1.      # lu chez Alpaca le 31 déc. 2026 : 100 % (et non 75 %)
 def Bpar(nom,etfs):
     """etfs : indice -> (titre, part). Mêmes filtres, mêmes jours que la version en ligne ; la part non investie va en BIL (ETF x3 plus petit) ou en obligations quand le levier est coupé."""
     sc=sum(C[list(bs.OFFENSIVE)+["IEF","SHY"]].pct_change(n) for n in bs.LOOKBACKS)/3; b126=(C.IEF.pct_change(126)>C.SHY.pct_change(126))
@@ -21,7 +22,7 @@ def Bpar(nom,etfs):
         return {a:p for a,p in w.items() if p>1e-9}
     return res(base(nom,f),GI(.2))
 s_=1/6
-V_={'EN LIGNE':bon,'UPRO 17 % + QLD 25 %':Bpar('mx1',{"SPY":("UPRO",s_),"QQQ":("QLD",.25)}),'UPRO 17 % + TQQQ 17 %':Bpar('mx2',{"SPY":("UPRO",s_),"QQQ":("TQQQ",s_)}),'UPRO 33 % à la place des deux':Bpar('mx3',{"SPY":("UPRO",s_),"QQQ":("UPRO",s_)}),'UPRO 17 % + TECL... = QQQ sans levier 50 %':Bpar('mx4',{"SPY":("UPRO",s_),"QQQ":("QQQ",.5)})}
+V_={'EN LIGNE':bon,'UPRO 17 % + QLD 25 %':Bpar('mx1',{"SPY":("UPRO",s_),"QQQ":("QLD",.25)}),'UPRO 17 % + TQQQ 17 %':Bpar('mx2',{"SPY":("UPRO",s_),"QQQ":("TQQQ",s_)}),'UPRO 33 % à la place des deux':Bpar('mx3',{"SPY":("UPRO",s_),"QQQ":("UPRO",s_)}),'SSO 25 % + TQQQ 17 %':Bpar('mx5',{"SPY":("SSO",.25),"QQQ":("TQQQ",s_)})}
 D={}; 
 for n,b in V_.items():
     D[n]=JJ(b); y_,d_e=jouer(depuis='2011',b=b,zexpo=ZR,det=True); jz=d_e.zone!=0; print(f"{n:44s} zone obtenue {d_e.ez[jz].mean():.2f}x")

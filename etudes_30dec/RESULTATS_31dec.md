@@ -78,8 +78,11 @@ Constat : les jours où la zone trade, elle vise 1,83x en moyenne et n'obtient q
 | Version | 2011-26 | Moitiés | Perte max | 5 pires | Rejoué (médiane / 1 fois sur 20) |
 |---|---|---|---|---|---|
 | En ligne | +29,2 % | | 14,0 % | 12,9 % | 16,3 % / 21,8 % |
-| Levier en UPRO + TQQQ à 17 % (Alpaca) | +31,0 % | +1,6 +2,2 | 13,5 % | 12,9 % | 16,5 % / 22,0 % |
-| UPRO 17 % + QLD 25 % (Alpaca) | +30,1 % | +0,8 +1,0 | 14,0 % | 13,0 % | 16,4 % / 22,0 % |
+| Levier en UPRO + TQQQ à 17 % (Alpaca, marge réelle d'UPRO : 100 %) | +30,6 % | +1,2 +1,7 | 13,8 % | 12,9 % | 16,4 % / 22,0 % |
+| UPRO 17 % + QLD 25 % (Alpaca) | +29,6 % | +0,4 +0,6 | 14,1 % | 13,0 % | 16,4 % / 21,9 % |
+| SSO 25 % + TQQQ 17 % (Alpaca) | +30,1 % | +0,9 +1,1 | 14,1 % | 12,9 % | 16,3 % / 21,9 % |
 | Zone et soir en futures (IBKR) | +32,4 % | +2,8 +3,7 | 14,0 % | 13,1 % | 17,0 % / 22,9 % |
 
 Rejetés : suivi de tendance multi-marchés (ETF ou futures), réserve à levier, taille selon agitation, selon perte en cours ou selon gain/risque, autres répartitions entre stratégies, liquidité nette sur 6 fenêtres.
+
+Marge des futures : à 8 % du nominal, le compte n'est jamais dépassé (95 % au plus) ; à 15 %, il le serait 33 % des jours.
