@@ -105,4 +105,4 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -q -r requirements.txt requests tzdata
-      - run: python -u backtest_zone_frais.py ${{ matrix.partie }} cadences
+      - run: python -u backtest_zone_frais.py ${{ matrix.partie }} series

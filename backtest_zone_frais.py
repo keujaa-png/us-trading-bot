@@ -65,6 +65,20 @@ def tableau(nom, data, prix, periodes):
     return o0
 
 
+# Troisième passage : deux candidats seulement, jugés dans le robot complet. Les contrôles restent ceux d'aujourd'hui (10h00, 10h30, ... 15h30).
+CANDIDATS = {"actuel": [{}], "A": [dict(sortie="vwap")], "B": [dict(sortie="vwap", ctl=60, dec=0, dernier=389), dict(sortie="vwap", ctl=60, dec=30, dernier=389)], "C": [dict(ctl=60, dec=0, dernier=389), dict(ctl=60, dec=30, dernier=389)]}
+
+
+def series(nom, data, prix):
+    """A : sortie au VWAP seul. B : A, en deux moitiés contrôlées une heure sur deux. C : les deux moitiés, sortie actuelle."""
+    import base64
+    import gzip
+    L = {}
+    for k, v in CANDIDATS.items():
+        D = [jouer(*data, prix=prix, **x)[0] for x in v]; L[k + "_g"], L[k + "_n"] = sum(d.g for d in D) / len(D), sum(d.n for d in D) / len(D)
+    d = pd.DataFrame(L); print(f"SERIES {nom} " + base64.b64encode(gzip.compress(d.to_csv(float_format="%.6g").encode())).decode(), flush=True); return d
+
+
 def grille(d, voulu=None):
     """d : barres 1 min avec jour et minute. Rend J, O, C, VWAP, clôture de la veille, séance complète."""
     J, O, C, W, B = [], [], [], [], []
@@ -84,9 +98,10 @@ def alpaca():
     P = ((2016, 2020), (2021, 2026), (2016, 2026)); reste = {}
     for s, h, b in (("QQQ", "TQQQ", "SQQQ"), ("SPY", "UPRO", "SPXU")):
         data = grille(barres(s)); px = (aligner(data[0], barres(h)), aligner(data[0], barres(b))); manque = np.isnan(px[0][:, 0]) | np.isnan(px[1][:, 0]); data[5][manque] = False; print(s, len(data[0]), "seances", int(data[5].sum()), "completes", flush=True)
+        if TROIS: series(s, data, px); continue
         if DEUX: cadences(f"{s} via {h}/{b}", data, px, P); reste[s] = (data, px, jouer(*data, prix=px)[1])
         else: reste[s] = (data, px, tableau(f"{s} via {h}/{b}", data, px, P))
-    cout(*reste["QQQ"])
+    if not TROIS: cout(*reste["QQQ"])
 
 
 def cout(data, px, ordres):
@@ -119,9 +134,10 @@ def dukas():
         t0 = time.time()
         with ThreadPoolExecutor(6) as ex: L = [x for _, x in ex.map(bm.fichier, [(s, j) for j in jours]) if isinstance(x, pd.DataFrame)]
         d = pd.concat(L).sort_index().tz_convert(ZoneInfo("America/New_York")); k = d.index.hour * 60 + d.index.minute - 570; d = d.assign(jour=d.index.date, minute=k)[(k >= 0) & (k < 390)]; data = grille(d); print(s, len(L), "fichiers", int(data[5].sum()), "seances completes", f"{time.time() - t0:.0f} s", flush=True)
+        if TROIS: series(s, data, None); return
         (cadences if DEUX else tableau)(s, data, None, ((2011, 2015),))
 
 
-DEUX = len(sys.argv) > 2
+DEUX, TROIS = "cadences" in sys.argv, "series" in sys.argv
 if __name__ == "__main__":
     {"alpaca": alpaca, "avant": dukas}[sys.argv[1]]()
