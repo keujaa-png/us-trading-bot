@@ -86,3 +86,14 @@ Constat : les jours où la zone trade, elle vise 1,83x en moyenne et n'obtient q
 Rejetés : suivi de tendance multi-marchés (ETF ou futures), réserve à levier, taille selon agitation, selon perte en cours ou selon gain/risque, autres répartitions entre stratégies, liquidité nette sur 6 fenêtres.
 
 Marge des futures : à 8 % du nominal, le compte n'est jamais dépassé (95 % au plus) ; à 15 %, il le serait 33 % des jours.
+
+# Marchés en dents de scie (31 décembre 2026)
+
+2016 en ligne, points : base +12,1 (comme le S&P 500), zone -4,8, VIXY -3,4, soir -2,6.
+Critère : +2 pt/an au moins en moyenne sur 2011, 2015, 2016, rien de perdu les autres années, perte max pas pire. 15 règles : aucune ne passe telle quelle.
+
+| Version | 2011-26 | 2011 / 2015 / 2016 | Perte max 2011-26 | 2007-10 |
+|---|---|---|---|---|
+| En ligne | +29,2 % | +25 / +7 / 0 % | 14,0 % | +29,0 %/an, perte 19 % |
+| VIXY seulement si S&P sous sa moyenne 50 j | +29,7 % (+0,4 ; +0,7) | +28 / +7 / +1 % | 14,0 % | pareil |
+| + 25 % de S&P 20 jours après la fin d'une alerte VIX | +31,0 % (+1,9 ; +1,7) | +26 / +9 / +2 % | 14,0 % | +26,4 %/an, perte 23 % |
