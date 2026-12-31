@@ -1,10 +1,10 @@
 """Robot Alpaca « protection krach » : 10 ou 20 % du compte sur VIXY quand la panique commence. PAPER UNIQUEMENT.
 
 Alerte = le VIX (peur à 1 mois) dépasse le VIX3M (peur à 3 mois) ; en temps normal, c'est l'inverse.
-Alerte simple : 10 %. Alerte forte, quand le S&P 500 est aussi sous sa moyenne 200 jours : 20 %.
+Achat seulement si le S&P 500 est aussi sous sa moyenne 50 jours : 10 %, et 20 % s'il est en plus sous sa moyenne 200 jours. Au-dessus de sa moyenne 50 jours, rien (fausse alerte).
 Lecture 3 min avant la clôture, ordre 90 s avant : après que la zone de bruit a soldé, avant l'achat du soir, donc la protection est servie d'abord.
 Tant que l'alerte dure, la position est ramenée à sa cible (10 ou 20 %) si elle s'en écarte de plus de 2 points. Fin de l'alerte : tout est vendu.
-Sans lecture fiable du VIX, rien ne change. Sans lecture du S&P 500, la position reste entre 10 et 20 %.
+Sans lecture fiable du VIX ou du S&P 500, rien ne change.
 
     python bot_protection.py --verifier     # VIX, VIX3M, alerte ou non, VIXY sur le compte ; n'envoie RIEN
     python bot_protection.py --rapport      # résultat depuis le début
@@ -29,10 +29,11 @@ import bot_zone as bz
 SYMBOLE = "VIXY"
 PART = 0.10             # part du capital pendant l'alerte (choix de Jack, 30 déc. 2026)
 PART_FORTE = 0.20       # si le S&P 500 est aussi sous sa moyenne 200 jours (choix de Jack, 30 déc. 2026)
+FILTRE = 50             # pas d'achat si le S&P 500 est au-dessus de sa moyenne sur 50 jours (choix de Jack, 31 déc. 2026)
 ECART = 0.02            # réajustement au-delà de 2 points d'écart
 FRAICHEUR = timedelta(minutes=45)      # Yahoo donne ces indices avec ~15 min de retard
 log = logging.getLogger("Protection")
-_lecture = {}           # {jour: (vix, vix3m, S&P sous sa moyenne 200 j ou None)}
+_lecture = {}           # {jour: (vix, vix3m, part voulue d'après le S&P 500 ou None si illisible)}
 
 
 def _yahoo(hote):
@@ -64,23 +65,31 @@ def indices(maintenant, controle_age=True):
     return None
 
 
-def sp_en_baisse():
-    """Le S&P 500 est-il sous sa moyenne 200 jours ? Même lecture que Dual Momentum. None si illisible."""
+def part_selon(c) -> float:
+    """Part de VIXY pendant une alerte, d'après les clôtures du S&P 500 : 0 au-dessus de sa moyenne 50 jours, sinon 10 %, ou 20 % sous sa moyenne 200 jours."""
+    if c.iloc[-1] >= c.iloc[-FILTRE:].mean():
+        return 0.0
+    return PART_FORTE if c.iloc[-1] < c.iloc[-bs.SMA_TREND:].mean() else PART
+
+
+def part_voulue():
+    """Même lecture du S&P 500 que Dual Momentum. None si illisible."""
     try:
         c = bot_base.fetch_closes(bz.clients()[1])["SPY"].iloc[-bs.SMA_TREND:]
         if len(c) < bs.SMA_TREND:
             raise ValueError(f"{len(c)} jours seulement")
     except Exception as e:
-        log.error(f"S&P 500 illisible pour la protection ({type(e).__name__}) : pas de passage de 10 à 20 % aujourd'hui.")
+        log.error(f"S&P 500 illisible pour la protection ({type(e).__name__}) : position inchangée aujourd'hui.")
         return None
-    log.info(f"S&P 500 (SPY) {c.iloc[-1]:.2f}, moyenne 200 j {c.mean():.2f} -> {'en dessous : 20 %' if c.iloc[-1] < c.mean() else 'au-dessus : 10 %'} de VIXY en cas d'alerte VIX")
-    return bool(c.iloc[-1] < c.mean())
+    part = part_selon(c)
+    log.info(f"S&P 500 (SPY) {c.iloc[-1]:.2f}, moyenne {FILTRE} j {c.iloc[-FILTRE:].mean():.2f}, moyenne 200 j {c.mean():.2f} -> {part:.0%} de VIXY en cas d'alerte VIX")
+    return part
 
 
 def signal(maintenant):
-    """(VIX, VIX3M, S&P en baisse) ; le S&P n'est lu que pendant une alerte."""
+    """(VIX, VIX3M, part voulue) ; le S&P n'est lu que pendant une alerte."""
     x = indices(maintenant)
-    return x and (*x, sp_en_baisse() if x[0] > x[1] else False)
+    return x and (*x, part_voulue() if x[0] > x[1] else 0.0)
 
 
 def lire(prevu=None):
@@ -112,14 +121,14 @@ def agir(prevu=None):
     if not x:
         log.warning("Pas de lecture du VIX aujourd'hui : position inchangée.")
         return
-    qte, alerte = position(tc), x[0] > x[1]
-    if not alerte and not qte:
-        log.info("Pas d'alerte, pas de protection en cours.")
+    qte, part = position(tc), x[2]
+    if not qte and not part:
+        log.info("S&P 500 illisible : pas d'achat." if part is None else "Alerte VIX, mais S&P 500 au-dessus de sa moyenne 50 jours : pas d'achat." if x[0] > x[1] else "Pas d'alerte, pas de protection en cours.")
         return
     compte = tc.get_account(); capital = float(compte.equity)
-    if alerte:
+    if part != 0:
         prix = float(dc.get_stock_latest_trade(StockLatestTradeRequest(symbol_or_symbols=SYMBOLE, feed=DataFeed.IEX))[SYMBOLE].price)
-        part = min(max(qte * prix / capital, PART), PART_FORTE) if x[2] is None else PART_FORTE if x[2] else PART
+        part = min(qte * prix / capital, PART_FORTE) if part is None else part
         delta = int(capital * part // prix) - qte
         if qte and abs(delta) * prix <= ECART * capital:
             log.info(f"Alerte en cours, protection déjà en place ({qte} {SYMBOLE}, cible {part:.0%}).")
@@ -163,7 +172,7 @@ def verifier():
     a = tc.get_asset(SYMBOLE)
     log.info(f"{SYMBOLE} : négociable {a.tradable}, finançable {a.marginable}, marge de maintien {getattr(a, 'maintenance_margin_requirement', '?')} % | en compte : {position(tc)}")
     indices(bz.datetime.now(bz.NY), controle_age=False)
-    sp_en_baisse()
+    part_voulue()
     log.info("Aucun ordre envoyé.")
 
 

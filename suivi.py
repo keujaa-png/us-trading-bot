@@ -194,6 +194,7 @@ def etat(prochain=None) -> dict:
     vix = bp.indices(maintenant, controle_age=False)
     logging.getLogger("Protection").setLevel(niveau)
     clotures = essayer("Clôtures", lambda: bot_base.fetch_closes(dc), None)
+    part = essayer("Protection", lambda: bp.part_selon(clotures["SPY"]) if vix and vix[0] > vix[1] else 0.0, None)
     dm = essayer("Tendance", lambda: tendance(clotures), {})
     beta = {"SSO": 2, "QLD": 2, "BIL": 0, "IEF": 0, "GLD": 0, bp.SYMBOLE: 0, bz.HAUSSE: 3, bz.BAISSE: -3}
     return {
@@ -208,7 +209,7 @@ def etat(prochain=None) -> dict:
                     "prix": float(o.filled_avg_price) if o.filled_avg_price else None, "etat": o.status.value} for o in ordres[-150:]][::-1],
         "resultats": res,
         "signaux": {"zone": essayer("Dernier contrôle", lambda: dernier_controle(maintenant), None), "soir": {"place": round(bot_soir.place(q.close, q.high, q.low), 3), "seuil": bot_soir.SEUIL, "prix": q.close, "haut": q.high, "bas": q.low},
-                    "vix": {"vix": vix[0], "vix3m": vix[1]} if vix else None, "base": {**dm, "fin_mois": str(fin_mois) if fin_mois else None}},
+                    "vix": {"vix": vix[0], "vix3m": vix[1], "part": part} if vix else None, "base": {**dm, "fin_mois": str(fin_mois) if fin_mois else None}},
         "regime": {"bourse": essayer("Régime Bourse", lambda: regime.bourse(clotures, vix), None), "expo": round(sum(float(p.market_value) * beta.get(p.symbol, 1) for p in positions) / capital, 3)},
         "prochain": prochain,
     }
