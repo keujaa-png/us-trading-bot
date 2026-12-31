@@ -141,7 +141,7 @@ def reference(d):
         for m in range(30, 390, 30):
             q = m - 1; px = C[k, q]; pc = C[k - 1, -1]
             U = max(max(O[k], pc) * (1 + s[q]), V[k, q]); L = min(min(O[k], pc) * (1 - s[q]), V[k, q])
-            if p > 0 and px < U or p < 0 and px > L: p = 0
+            if p > 0 and px < V[k, q] or p < 0 and px > V[k, q]: p = 0
             if p == 0: p = 1 if px > U else -1 if px < L else 0
             pos[(jours[k][0], m)] = p
     return pos
@@ -185,6 +185,8 @@ if __name__ == "__main__":
     d = barres_simulees()
     tc = test_equivalence(d, "données simulées")
     print(bz.rapport())
+    # sortie au VWAP seul : un retour dans la zone ne fait plus sortir ; un passage de l'autre côté de tout retourne la position
+    assert [zs.decider(*x) for x in ((1, 101, 102, 98, 100), (1, 99.9, 102, 98, 100), (-1, 99, 102, 98, 100), (-1, 100.1, 102, 98, 100), (0, 101, 102, 98, 100), (1, 97, 102, 98, 100), (-1, 103, 102, 98, 100), (0, 101, 100.5, 98, 102))] == [1, 0, -1, 0, 0, -1, 1, 0]; print("ok sortie au VWAP seul")
     # deux passages au même moment : le second ne double pas la position
     jours = sorted(set(d.index.date)); tc = installer(d)
     ref = reference(d); (j, m) = next(k for k, v in ref.items() if v)

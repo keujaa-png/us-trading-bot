@@ -45,7 +45,8 @@ Il tourne par-dessus le robot de base. Pour le couper : `ZONE_ACTIVE = False` da
 
 `bot_zone.py` applique la stratégie publiée par Zarattini, Aziz et Barbon (2024) : toutes les 30 minutes de 10h00 à 15h30,
 pari sur la hausse si QQQ sort par le haut de son amplitude moyenne des 14 dernières séances, sur la baisse s'il en sort par le bas,
-sortie si le prix revient, et toujours avant la clôture. Le signal vient de QQQ, l'ordre part sur TQQQ (hausse) ou SQQQ (baisse) :
+sortie si QQQ repasse son prix moyen du jour (VWAP), et toujours avant la clôture (choix de Jack le 31 déc. 2026 ; avant, un simple retour dans la zone
+faisait déjà sortir : 2011-2026, robot complet +27,8 %/an contre +29,2 % au VWAP, même perte max de 14,0 %, presque tout le gain vient de 2019-2026). Le signal vient de QQQ, l'ordre part sur TQQQ (hausse) ou SQQQ (baisse) :
 Alpaca bloque 75 % de marge pour une exposition de 3x, contre 50 % pour 1x avec QQQ. La taille est le maximum permis, soit environ
 1x le capital avec SSO et QLD en portefeuille (bloqués à 100 %), 1,4x avec un seul, 1,9x sans, et jamais plus de 2x (`EXPO_MAX`).
 Quand le Nasdaq s'agite, elle baisse pour viser 2,5 % de risque par jour (`RISQUE_JOUR` / écart type de QQQ sur 14 séances). Le dernier jour de la semaine ou du mois, il solde à 15h49

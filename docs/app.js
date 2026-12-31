@@ -6,7 +6,7 @@ const $ = i => document.getElementById(i), esc = s => String(s ?? "").replace(/[
 const store = { get(k, d) { try { const v = localStorage.getItem("robots." + k); return v === null ? d : JSON.parse(v) } catch { return d } }, set(k, v) { try { localStorage.setItem("robots." + k, JSON.stringify(v)) } catch {} } };
 const S = {
   base: { n: "Dual Momentum", d: "Suit les secteurs les plus forts et la tendance du S&P 500 et du Nasdaq. Change en fin de mois, ou de semaine si la tendance tourne." },
-  zone: { n: "Zone de bruit", d: "Parie sur la hausse (TQQQ) ou la baisse (SQQQ) du Nasdaq quand QQQ sort de son amplitude normale. Contrôle toutes les 30 min, tout est fermé avant la clôture.", ref: "Au test : 39 % de trades gagnants, les gains sont plus gros que les pertes." },
+  zone: { n: "Zone de bruit", d: "Parie sur la hausse (TQQQ) ou la baisse (SQQQ) du Nasdaq quand QQQ sort de son amplitude normale. Sort quand QQQ repasse son prix moyen du jour. Contrôle toutes les 30 min, tout est fermé avant la clôture.", ref: "Au test : 39 % de trades gagnants, les gains sont plus gros que les pertes." },
   soir: { n: "Achat du soir", d: "Achète le Nasdaq ×3 (TQQQ) à la clôture quand QQQ finit près de son plus bas du jour, et le revend à l'ouverture.", ref: "Au test : 57 % de nuits gagnantes, environ 45 nuits par an." },
   protection: { n: "Protection krach", d: "Met 10 % du compte sur VIXY quand la peur à 1 mois dépasse la peur à 3 mois, 20 % si le S&P 500 est aussi sous sa moyenne 200 jours.", ref: "Au test : 3 alertes sur 10 gagnantes. C'est une assurance." }
 };
@@ -63,7 +63,8 @@ function vCompte() {
   <h2>Gain par stratégie</h2>${Object.keys(S).map(k => { const [x] = etatStrat(k); return `<a class="row" href="#strategies/${k}"><span class="nm"><i class="bar" style="background:var(--c-${k})"></i><span><b>${S[k].n}</b><span class="s">${x}</span></span></span><span><b class="${cl(Math.round(st[k].gain))}">${ga(st[k].gain)}</b><span class="s">${pc(st[k].gain / d0)}</span></span></a>` }).join("")}
   <h2>Perf par mois</h2><table><thead><tr><th>Mois</th><th>Toi</th><th>S&amp;P 500</th></tr></thead><tbody>${E.mois.slice().reverse().map(m => `<tr><td>${moisL(m.m)}</td><td class="${cl(m.p)}"><b>${pc(m.p)}</b></td><td class="${cl(m.spy)}">${m.spy === null ? "–" : pc(m.spy)}</td></tr>`).join("")}</tbody></table>
   <h2>Positions</h2>${E.positions.slice().sort((a, b) => Math.abs(b.val) - Math.abs(a.val)).map(p => `<div class="row"><span><b>${esc(NOM[p.s] || p.s)}</b><span class="s">${esc(p.s)} · ${nf(p.part * 100, 0)} % du compte${p.q < 0 ? " · vendeur" : ""}</span></span><span><b>${usd(p.val)}</b><span class="s ${cl(p.gain)}">${ga(p.gain)} (${pc(p.gpct)})</span></span></div>`).join("") || `<p class="empty">Aucune position.</p>`}
-  ${kv("Pouvoir d'achat restant", usd(c.pouvoir))}`;
+  ${kv("Pouvoir d'achat restant", usd(c.pouvoir))}
+  ${E.dividendes?.length ? `<h2>Dividendes</h2><p class="mut">${ga(E.dividendes.reduce((a, d) => a + d.net, 0))} après l'impôt américain (30 %, sauf sur les bons du Trésor). Ton compte fictif ne les verse pas : l'app les ajoute au capital et à la perf.</p>${E.dividendes.slice(-8).reverse().map(d => kv(`${esc(NOM[d.s] || d.s)}, payé le ${new Date(d.j + "T12:00:00").toLocaleDateString("fr-FR", { day: "numeric", month: "long" })}`, ga(d.net), "up")).join("")}` : ""}`;
 }
 function jauge(min, max, v, zones, bas) {   // zones : [de, à, couleur] ; bas : [[valeur, texte]]
   const x = a => Math.max(0, Math.min(100, (a - min) / (max - min) * 100)), al = p => p < 14 ? " l" : p > 86 ? " r" : "";

@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Mes robots">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<!-- Pas de « apple-mobile-web-app-status-bar-style » : avec black-translucent, iOS 26 et plus floute le haut de l'app. L'en-tête .top doit rester fixe, opaque et pleine largeur. -->
 <meta name="theme-color" content="#0b1417">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="icon" href="icon.png">
@@ -59,6 +59,6 @@ nav{position:fixed;inset:auto 0 0;background:var(--panel);border-top:1px solid v
 <a href="#ordres"><svg viewBox="0 0 24 24"><path d="M8 5v14M8 19l-3-3M8 19l3-3M16 19V5M16 5l-3 3M16 5l3 3"/></svg>Ordres</a>
 <a href="#alertes"><svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0112 0v5l1.500 2h-15zM10 20.500h4"/></svg><span>Alertes <em id="badge"></em></span></a>
 </div></nav>
-<script type="module" src="app.js?v=5"></script>
+<script type="module" src="app.js?v=8"></script>
 </body>
 </html>
