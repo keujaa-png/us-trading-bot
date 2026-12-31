@@ -25,3 +25,48 @@ Témoin de la zone sur le Nasdaq 100 (2011-2026, sans levier) : +11,3 %/an brut,
 - « Sortie au VWAP seul » (A) : mieux aux trois décalages sur 2016-2026 (+7,0 contre +5,6), pareil en 2011-2015 (+4,0 contre +4,3), mieux sur le S&P 500 depuis 2016 (+1,9 contre +0,5).
 - Robot complet 2011-2026 : actuel +27,8 %/an, perte 14,0 % ; A +29,2 %, 14,0 % (2011-18 +0,1, 2019-26 +2,8) ; frais doublés : +23,2 % / 17,4 % contre +20,9 % / 16,8 %. B +28,0 %, C +28,2 %. Sans zone : +17,9 %, 19,6 %.
 - Avril-juin 2026 : elan.py, elan2.py. Aucune poche d'élan retenue.
+
+# Macro et autres stratégies (31 décembre 2026), référence avec la sortie au VWAP
+
+```
+réunions de la Fed 127 | dures (2 ans +0,05 pt ou plus) 18 | souples (-0,05 ou moins) 23
+EN LIGNE +29.2% perte -14.0% S 1.50 | 2000-10 +14.2% -43%
+A. 3e filtre : Dollar sous sa moyenne 200 j                              +27.8% (-1.3) perte -12.3% (+1.7) S 1.50 | -2.0 -0.5 | 2000-10 +1.3 p +11 | 2022 +6 2026 -1 
+A. 3e filtre : Dollar : pas de hausse > 4 % en 3 mois (« moon »)         +28.8% (-0.3) perte -14.0% (-0.0) S 1.49 | -0.4 -0.3 | 2000-10 +0.7 p +6 | 2022 -0 2026 -0 
+A. 3e filtre : Taux 2 ans sous sa moyenne 200 j                          +28.8% (-0.4) perte -14.0% (-0.0) S 1.54 | -0.2 -0.6 | 2000-10 +0.7 p +5 | 2022 +7 2026 -3 
+A. 3e filtre : Taux 2 ans : pas de hausse > 0,5 pt en 3 mois             +29.7% (+0.5) perte -14.0% (-0.0) S 1.52 | -0.2 +1.4 | 2000-10 +0.5 p +0 | 2022 +4 2026 +3 
+A. 3e filtre : Dernière Fed pas dure                                     +28.4% (-0.7) perte -14.0% (-0.0) S 1.48 | -0.6 -0.9 | 2000-10 +0.0 p +0 | 2022 +1 2026 -3 
+A. 3e filtre : Bilan de la Fed pas en baisse sur 3 mois                  +28.5% (-0.6) perte -14.7% (-0.8) S 1.53 | -0.3 -1.0 | 2000-10 -1.3 p +0 | 2022 +1 2026 -0 
+A. 3e filtre : Liquidité nette pas en baisse sur 3 mois                  +30.1% (+0.9) perte -14.0% (-0.0) S 1.59 | +1.0 +0.8 | 2000-10 -0.9 p +0 | 2022 +4 2026 +2 
+A. 3e filtre : Taux réel 10 ans : pas de hausse > 0,4 pt en 3 mois       +29.3% (+0.1) perte -14.0% (+0.0) S 1.51 | +0.1 +0.2 | 2000-10 +0.3 p +0 | 2022 +0 2026 +3 
+A. 3e filtre : Courbe des taux pas inversée                              +28.7% (-0.4) perte -12.9% (+1.1) S 1.51 | -0.0 -0.9 | 2000-10 +0.2 p +3 | 2022 +1 2026 -0 
+A. 3e filtre : Chômage pas en hausse                                     +27.8% (-1.4) perte -14.0% (-0.0) S 1.48 | -0.4 -2.5 | 2000-10 -0.2 p +3 | 2022 -0 2026 +1 
+A. Tous les filtres macro ensemble (majorité de 10)                      +29.2% (+0.1) perte -14.0% (-0.0) S 1.51 | -0.1 +0.3 | 2000-10 -0.1 p +0 | 2022 +1 2026 +3 
+B. Levier x3 quand : Fed imprime (bilan > +2 % en 3 mois)                +30.6% (+1.4) perte -18.4% (-4.4) S 1.48 | +1.3 +1.6 | 2000-10 +0.9 p +0 | 2022 +0 2026 +1 
+B. Levier x3 quand : Dernière Fed souple                                 +30.1% (+0.9) perte -14.0% (-0.0) S 1.49 | +0.5 +1.3 | 2000-10 +0.0 p +0 | 2022 +0 2026 -2 
+B. Levier x3 quand : Dollar ET taux 2 ans sous leur moyenne 200 j        +29.9% (+0.7) perte -13.8% (+0.2) S 1.45 | -0.8 +2.5 | 2000-10 +1.4 p -0 | 2022 -0 2026 -3 
+B. Levier x3 quand : Liquidité nette en hausse > 2 % en 3 mois           +31.6% (+2.5) perte -18.4% (-4.4) S 1.50 | +1.9 +3.1 | 2000-10 +0.6 p +0 | 2022 -0 2026 +6 
+C. Réserve : obligations seulement si taux 2 ans sous sa moyenne         +28.9% (-0.2) perte -14.0% (+0.0) S 1.49 | -0.6 +0.2 | 2000-10 -0.4 p -0 | 2022 +2 2026 +1 
+C. Réserve : or seulement si dollar sous sa moyenne                      +28.9% (-0.2) perte -13.8% (+0.2) S 1.50 | +0.3 -0.8 | 2000-10 -0.7 p -0 | 2022 +0 2026 +3 
+C. Réserve : or seulement si taux réel ne bondit pas                     +29.0% (-0.1) perte -14.0% (+0.0) S 1.50 | -0.0 -0.3 | 2000-10 -0.2 p +0 | 2022 -0 2026 +0 
+D. Pas de zone le jour de la Fed                                         +29.1% (-0.1) perte -15.1% (-1.1) S 1.50 | +0.2 -0.5 | 2000-10 +0.0 p +0 | 2022 -4 2026 -2 
+D. Pas de zone le jour de l'emploi (1er vendredi)                        +27.0% (-2.1) perte -15.7% (-1.7) S 1.42 | -2.1 -2.2 | 2000-10 +0.5 p +0 | 2022 -1 2026 -1 
+D. Pas d'achat du soir la veille de la Fed                               +28.3% (-0.8) perte -14.0% (-0.0) S 1.47 | -0.7 -0.9 | 2000-10 +0.0 p +0 | 2022 -2 2026 -2 
+D. Pas d'achat du soir la veille de l'emploi                             +29.6% (+0.4) perte -14.0% (+0.0) S 1.52 | +0.6 +0.2 | 2000-10 -0.6 p +0 | 2022 +0 2026 -3 
+D. Pas d'achat du soir après une Fed dure                                +28.3% (-0.8) perte -14.0% (-0.0) S 1.48 | -0.5 -1.2 | 2000-10 +0.0 p +0 | 2022 -1 2026 -7 
+E. Dual Momentum classé 0 jours avant la fin du mois                     +29.2% (+0.0) perte -14.0% (+0.0) S 1.50 | +0.0 +0.0 | 2000-10 +0.0 p +0 | 2022 +0 2026 +0 
+E. Dual Momentum classé 5 jours avant la fin du mois                     +29.5% (+0.4) perte -14.9% (-0.9) S 1.52 | +0.1 +0.7 | 2000-10 -0.2 p -2 | 2022 +0 2026 -4 
+E. Dual Momentum classé 10 jours avant la fin du mois                    +28.7% (-0.5) perte -15.4% (-1.4) S 1.48 | +0.3 -1.4 | 2000-10 -0.5 p +2 | 2022 -1 2026 -5 
+E. Dual Momentum classé 15 jours avant la fin du mois                    +28.4% (-0.7) perte -14.9% (-1.0) S 1.46 | -0.7 -0.8 | 2000-10 -1.4 p -0 | 2022 -2 2026 -6 
+E. Dual Momentum en 4 quarts, un par semaine                             +29.0% (-0.2) perte -14.8% (-0.8) S 1.49 | -0.1 -0.3 | 2000-10 -0.4 p -0 | 2022 -1 2026 -4 
+E. Secteurs pesés selon l'inverse de leur agitation                      +29.0% (-0.1) perte -13.8% (+0.2) S 1.50 | +0.3 -0.6 | 2000-10 -0.1 p +0 | 2022 -4 2026 +0 
+E. Soir : 1,5x si QQQ finit dans les 10 % du bas                         +29.7% (+0.5) perte -16.9% (-2.9) S 1.46 | +0.0 +1.0 | 2000-10 +0.8 p -0 | 2022 -5 2026 +9 
+E. Soir : 0,5x si le S&P est sous sa moyenne 200 j                       +28.8% (-0.4) perte -13.0% (+1.0) S 1.52 | +0.2 -1.1 | 2000-10 +0.5 p +6 | 2022 -1 2026 -6 
+E. Soir : 1,5x si le S&P est sous sa moyenne 200 j                       +29.4% (+0.3) perte -17.0% (-3.0) S 1.45 | -0.4 +1.1 | 2000-10 -0.7 p -6 | 2022 +0 2026 +6 
+E. VIXY : seulement si alerte 2 jours de suite                           +28.6% (-0.6) perte -17.9% (-3.9) S 1.47 | -0.7 -0.4 | 2000-10 +0.0 p +0 | 2022 -3 2026 +4 
+E. VIXY : seulement 5 premiers jours de l'alerte                         +28.0% (-1.2) perte -16.9% (-3.0) S 1.44 | -0.8 -1.6 | 2000-10 +0.0 p +0 | 2022 +0 2026 +1 
+E. VIXY : seulement si VIX monte sur 5 jours                             +30.0% (+0.8) perte -14.0% (+0.0) S 1.53 | -0.4 +2.2 | 2000-10 +0.0 p +0 | 2022 +0 2026 +3 
+(contrôle : même calcul, sans changement)                                +29.2% (+0.0) perte -14.0% (+0.0) S 1.50 | +0.0 +0.0 | 2000-10 +0.0 p +0 | 2022 +0 2026 +0 
+```
+
+Liquidité nette (63 séances) : placebo battu, mais fenêtres de 42, 105 et 126 séances sans gain régulier : non retenue.
