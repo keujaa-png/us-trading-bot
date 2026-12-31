@@ -30,6 +30,12 @@ sudo bash robots/ibkr-serveur/reel.sh
 
 Il demande le numéro du compte, l'identifiant réel, affiche la vérification, puis attend que tu écrives OUI. Sans cela, le code refuse tout compte réel.
 
+## À vérifier avant l'argent réel : la taxe américaine sur VIXY
+
+VIXY est un « publicly traded partnership ». Pour un non-Américain, 10 % du montant de chaque VENTE est retenu, sauf si ProShares a publié une dispense
+(« Qualified Notice 1.1446(f) ») de moins de 92 jours : https://www.proshares.com/resources/tax-and-filing-documents/fund-documents
+Sans dispense en cours, coupe la protection VIXY (`PROTECTION_ACTIVE = False` dans `lanceur.py`).
+
 ## Chaque semaine
 
 Le lundi vers 8h à Hong Kong (7h l'été), IBKR demande une validation sur ton téléphone. Sans elle, les robots ne tradent pas de la semaine.
