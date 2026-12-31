@@ -61,7 +61,7 @@ jobs:
       - if: ${{ inputs.mode == 'portage' }}
         run: python backtest_portage.py
       - if: ${{ inputs.mode == 'dirigeants' }}
-        run: python backtest_actions.py
+        run: python marges.py
       - if: ${{ inputs.mode == 'rapport' }}
         run: python bot_zone.py --rapport && python bot_soir.py --rapport
       - id: seance

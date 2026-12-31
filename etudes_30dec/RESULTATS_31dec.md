@@ -70,3 +70,16 @@ E. VIXY : seulement si VIX monte sur 5 jours                             +30.0% 
 ```
 
 Liquidité nette (63 séances) : placebo battu, mais fenêtres de 42, 105 et 126 séances sans gain régulier : non retenue.
+
+# Plus de gain à perte max égale (31 décembre 2026)
+
+Constat : les jours où la zone trade, elle vise 1,83x en moyenne et n'obtient que 1,28x (bridée 82 % des jours par la marge d'Alpaca).
+
+| Version | 2011-26 | Moitiés | Perte max | 5 pires | Rejoué (médiane / 1 fois sur 20) |
+|---|---|---|---|---|---|
+| En ligne | +29,2 % | | 14,0 % | 12,9 % | 16,3 % / 21,8 % |
+| Levier en UPRO + TQQQ à 17 % (Alpaca) | +31,0 % | +1,6 +2,2 | 13,5 % | 12,9 % | 16,5 % / 22,0 % |
+| UPRO 17 % + QLD 25 % (Alpaca) | +30,1 % | +0,8 +1,0 | 14,0 % | 13,0 % | 16,4 % / 22,0 % |
+| Zone et soir en futures (IBKR) | +32,4 % | +2,8 +3,7 | 14,0 % | 13,1 % | 17,0 % / 22,9 % |
+
+Rejetés : suivi de tendance multi-marchés (ETF ou futures), réserve à levier, taille selon agitation, selon perte en cours ou selon gain/risque, autres répartitions entre stratégies, liquidité nette sur 6 fenêtres.
