@@ -38,7 +38,7 @@ class Compte(ts.Compte):
 
 
 def installer(d, vix, baisse=lambda j: False):
-    """vix : fonction(jour) -> (VIX, VIX3M), None si illisible. baisse : S&P 500 sous sa moyenne 200 j ce jour-là (None si illisible)."""
+    """vix : fonction(jour) -> (VIX, VIX3M), None si illisible. baisse : S&P 500 sous sa moyenne 200 j ce jour-là (True), entre ses moyennes 200 et 50 j (False), au-dessus des deux ("haut"), illisible (None)."""
     tc = ts.installer(d); c = Compte(tc.dc); bz.clients = lambda: (c, c.dc)
     vrai = c.dc.get_stock_latest_trade
     c.dc.get_stock_latest_trade = lambda r: {"VIXY": types.SimpleNamespace(price=c.pv)} if r is not None and r.symbol_or_symbols == "VIXY" else vrai(r)
@@ -52,7 +52,7 @@ def installer(d, vix, baisse=lambda j: False):
     def clotures(dc):
         b = baisse(H.t.astimezone(NY).date())
         if b is None: raise ValueError("illisible")
-        return {"SPY": pd.Series([100.0] * 249 + [90.0 if b else 110.0])}
+        return {"SPY": pd.Series([80.0] * 200 + [110.0] * 49 + [100.0] if b is False else [100.0] * 249 + [110.0 if b == "haut" else 90.0])}
     bp.bot_base = types.SimpleNamespace(fetch_closes=clotures); bp.SOURCES = [("test", lu(0))]; bp._lecture.clear(); t0 = [0.0]
     bp.time = types.SimpleNamespace(monotonic=lambda: H.t.timestamp())
     return c
@@ -96,12 +96,19 @@ if __name__ == "__main__":
     # alerte forte : 20 % ; elle faiblit : retour à 10 % ; S&P illisible : on garde entre 10 et 20 %
     assert direct(0, 25.0, baisse=True).v == 800 and direct(400, 25.0, baisse=True).v == 800 and direct(800, 25.0).v == 400 and direct(800, 26.0, baisse=True).v == 800
     assert direct(0, 25.0, vix=(15.0, 18.0), baisse=True).v == 0 and direct(800, 25.0, vix=(15.0, 18.0), baisse=True).v == 0; print("ok alerte forte à 20 %, retour à 10 %, et rien sans alerte VIX")
-    assert [direct(q, 25.0, baisse=None).v for q in (0, 400, 600, 800, 1200)] == [400, 400, 600, 800, 800]; print("ok S&P 500 illisible : position gardée entre 10 et 20 %")
+    assert [direct(q, 25.0, baisse=None).v for q in (0, 200, 400, 600, 800, 1200)] == [0, 200, 400, 600, 800, 800]; print("ok S&P 500 illisible : position inchangée, 20 % au plus")
+    # filtre : S&P au-dessus de sa moyenne 50 jours, fausse alerte : pas d'achat, et une position en cours est vendue
+    assert [direct(q, 25.0, baisse="haut").v for q in (0, 400, 800)] == [0, 0, 0]; e = jours[6]; c = installer(d, alerte, lambda x: False if x < e else "haut"); vu = {}
+    for x in jours: tz.journee(x); vu[x] = c.v
+    assert all(vu[x] == (400 if a <= x < min(b, e) else 0) for x in jours), vu; rng = np.random.default_rng(0)
+    for _ in range(300):        # même décision que le backtest, écrit séparément
+        q = pd.Series(100 * np.cumprod(1 + rng.normal(0, .01, 260))); x = q.iloc[-1]; assert bp.part_selon(q) == (0 if not x < q.rolling(50).mean().iloc[-1] else .2 if x < q.rolling(200).mean().iloc[-1] else .1)
+    print("ok S&P 500 au-dessus de sa moyenne 50 jours : pas de protection")
     e = jours[6]; c = installer(d, alerte, lambda x: x >= e); vu = {}
     for x in jours: tz.journee(x); vu[x] = c.v
     assert all(vu[x] == (0 if not a <= x < b else 800 if x >= e else 400) for x in jours), vu; print("ok épisode complet : 10 %, puis 20 % quand le S&P passe sous sa moyenne, puis tout vendu")
     # le code de lecture du S&P suit la même règle que Dual Momentum
     for dernier in (90.0, 110.0):
         s200 = pd.DataFrame({**{k: [100.0] * 259 + [dernier] for k in ("SPY", "QQQ", "IEF", "SHY")}, "HYG": np.arange(260.0), "VWO": np.arange(260.0)}, index=pd.bdate_range("2026-01-02", periods=260)); bp.bot_base = types.SimpleNamespace(fetch_closes=lambda dc: s200)
-        assert bp.sp_en_baisse() == ("SSO" not in bp.bs.trend_weights(s200, s200.index[-1]))
+        assert (bp.part_voulue() == 0.20) == ("SSO" not in bp.bs.trend_weights(s200, s200.index[-1]))
     print("ok même tendance de fond que Dual Momentum")

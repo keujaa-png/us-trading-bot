@@ -2,7 +2,7 @@
 
 Depuis le 30 déc. 2026, la zone de bruit (bot_zone.py) tourne par-dessus Dual Momentum + tendance (bot_base.py).
 L'achat du soir (bot_soir.py) prend le relais entre la clôture et l'ouverture suivante.
-La protection krach (bot_protection.py) achète VIXY quand le VIX dépasse le VIX3M (davantage si le S&P 500 est en baisse de fond).
+La protection krach (bot_protection.py) achète VIXY quand le VIX dépasse le VIX3M et que le S&P 500 est sous sa moyenne 50 jours (davantage s'il est en baisse de fond).
 ZONE_ACTIVE, SOIR_ACTIF ou PROTECTION_ACTIVE = False coupe l'un d'eux sans toucher au reste.
 
 GitHub déclenche ses tâches planifiées avec plusieurs heures de retard, parfois pas du tout. Ce script ne compte donc pas dessus :

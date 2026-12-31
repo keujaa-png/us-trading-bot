@@ -65,10 +65,11 @@ Tests hors ligne : `test_soir.py`. Il refuse aussi de tourner si `PAPER_TRADING=
 
 ## Robot : protection krach (paper, actif depuis le 30 déc. 2026)
 
-`bot_protection.py` : quand le VIX dépasse le VIX3M en fin de séance, 10 % du compte sur VIXY (`PART`), et 20 % si le S&P 500
-est aussi sous sa moyenne 200 jours (`PART_FORTE`) ; tout est vendu quand l'alerte s'arrête.
+`bot_protection.py` : quand le VIX dépasse le VIX3M en fin de séance et que le S&P 500 est sous sa moyenne 50 jours (`FILTRE`), 10 % du compte sur VIXY (`PART`),
+et 20 % s'il est aussi sous sa moyenne 200 jours (`PART_FORTE`) ; tout est vendu quand l'une des deux conditions s'arrête.
+Le filtre 50 jours évite une partie des fausses alertes (choix de Jack, 31 déc. 2026 : robot complet 2011-2026 de +29,2 à +29,7 %/an, même perte max de 14,0 %).
 C'est une assurance : elle amortit les krachs rapides (2020, 2025), pas les baisses lentes (2022), et coûte un peu le reste du temps.
-Si le VIX est illisible ce jour-là, la position ne change pas ; si c'est le S&P 500, elle reste entre 10 et 20 %. Pour la couper : `PROTECTION_ACTIVE = False` dans `lanceur.py`.
+Si le VIX ou le S&P 500 est illisible ce jour-là, la position ne change pas. Pour la couper : `PROTECTION_ACTIVE = False` dans `lanceur.py`.
 Tests hors ligne : `test_protection.py`. Elle refuse aussi de tourner si `PAPER_TRADING=false`.
 
 ## Version Interactive Brokers
