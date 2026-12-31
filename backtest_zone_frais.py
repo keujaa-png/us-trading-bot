@@ -13,9 +13,24 @@ from datetime import date
 import numpy as np
 import pandas as pd
 
-ref = dict(ctl=30, mult=1., sortie="bande", unique=False, premier=30, dernier=360, sens=0, mem=14, calme=0.)
+ref = dict(ctl=30, dec=0, mult=1., sortie="bande", unique=False, premier=30, dernier=360, sens=0, mem=14, calme=0.)
 V = {"actuel": {}, "zone x0,75": dict(mult=.75), "zone x1,25": dict(mult=1.25), "zone x1,5": dict(mult=1.5), "sortie au VWAP seul": dict(sortie="vwap"), "controle toutes les 60 min": dict(ctl=60), "une entree par sens et par jour": dict(unique=True),
      "pas d'entree apres 14h00": dict(dernier=270), "pas d'entree avant 10h30": dict(premier=60), "memoire 30 seances": dict(mem=30), "hausse seulement": dict(sens=1), "baisse seulement": dict(sens=-1), "pas de trade si agitation < 0,7 %": dict(calme=.007)}
+
+
+# Second passage, fixé après avoir vu que « 60 min » et « sortie au VWAP » faisaient mieux : est-ce de la chance d'horaire ? On décale les contrôles et on juge la MOYENNE des décalages de chaque cadence.
+CAD = {15: (0, 5, 10), 30: (0, 10, 20), 60: (0, 15, 30, 45), 90: (0, 30, 60)}
+
+
+def cadences(nom, data, prix, periodes):
+    print(f"== cadences, {nom} | exposition 1x, par an : moyenne des décalages (chaque décalage)")
+    for sortie in ("bande", "vwap"):
+        for c, decs in CAD.items():
+            D = [jouer(*data, prix=prix, ctl=c, dec=x, sortie=sortie, dernier=389)[0] for x in decs]; txt = []
+            for a, b in periodes:
+                for f in (1e-4, 2e-4):
+                    N = [(d.g - 2 * f * d.n)[str(a):str(b)] for d in D]; mel = sum(N) / len(N); txt.append(f"{a}-{b} {f * 1e4:.0f} pb {np.mean([x.mean() for x in N]) * 25200:+.1f} ({' '.join(f'{x.mean() * 25200:+.1f}' for x in N)}) mélange S {mel.mean() / mel.std() * 252 ** .5:+.2f}")
+            print(f"sortie {sortie:5s} toutes les {c:2d} min, {np.mean([d.n.mean() for d in D]) * 252:3.0f} trades/an | " + " | ".join(txt), flush=True)
 
 
 def jouer(J, O, C, VW, veille, bon, prix=None, **k):
@@ -25,7 +40,7 @@ def jouer(J, O, C, VW, veille, bon, prix=None, **k):
         av = idx[idx < a][-p["mem"]:]
         if not bon[a] or len(av) < p["mem"] or a < 31: continue
         z = E[av].mean(0) * p["mult"]; haut, bas = max(O[a], veille[a]) * (1 + z), min(O[a], veille[a]) * (1 - z); pos = e = nb = 0; g = 0.; deja = set(); muet = r[a - 14:a].std(ddof=1) < p["calme"]
-        for m in list(range(30, 390, p["ctl"])) + [389]:
+        for m in list(range(30 + p["dec"], 390, p["ctl"])) + [389]:
             x, w = C[a, m - 1], VW[a, m - 1]; sh, sb = max(haut[m - 1], w), min(bas[m - 1], w); th, tb = (w, w) if p["sortie"] == "vwap" else (sh, sb); n = pos
             if m == 389 or (n > 0 and x < th) or (n < 0 and x > tb): n = 0
             if m < 389 and n == 0 and p["premier"] <= m <= p["dernier"] and not muet:
@@ -69,26 +84,29 @@ def alpaca():
     P = ((2016, 2020), (2021, 2026), (2016, 2026)); reste = {}
     for s, h, b in (("QQQ", "TQQQ", "SQQQ"), ("SPY", "UPRO", "SPXU")):
         data = grille(barres(s)); px = (aligner(data[0], barres(h)), aligner(data[0], barres(b))); manque = np.isnan(px[0][:, 0]) | np.isnan(px[1][:, 0]); data[5][manque] = False; print(s, len(data[0]), "seances", int(data[5].sum()), "completes", flush=True)
-        reste[s] = (data, px, tableau(f"{s} via {h}/{b}", data, px, P))
+        if DEUX: cadences(f"{s} via {h}/{b}", data, px, P); reste[s] = (data, px, jouer(*data, prix=px)[1])
+        else: reste[s] = (data, px, tableau(f"{s} via {h}/{b}", data, px, P))
     cout(*reste["QQQ"])
 
 
 def cout(data, px, ordres):
-    """Prix réellement payé 8 s après la minute du contrôle (vendeur pour un achat, acheteur pour une vente), contre la clôture de la minute que la simulation utilise."""
+    """Coût d'un ordre : prix payé 8 s après l'heure du contrôle (vendeur pour un achat, acheteur pour une vente) contre le milieu acheteur/vendeur à l'heure du contrôle. Prix bruts, même source."""
     import backtest_orb as bo
-    J = data[0]; q = {j: a for a, j in enumerate(J)}; ny = bo.NY; L = []
-    ordres = [o for o in ordres if o[0] >= date(2025, 1, 1)] + [o for o in ordres if date(2022, 1, 1) <= o[0] < date(2022, 7, 1)]
+    ny = bo.NY; ordres = [o for o in ordres if o[0].year in (2018, 2020, 2022, 2024, 2025, 2026)]; rng = np.random.default_rng(1); ordres = [ordres[k] for k in rng.permutation(len(ordres))[:1300]]
+
+    def cote(s, t):
+        r = bo.get(f"https://data.alpaca.markets/v2/stocks/{s}/quotes", start=t.isoformat(), end=(t + pd.Timedelta(seconds=30)).isoformat(), limit=1, feed="sip").get("quotes") or []; return (r[0]["ap"], r[0]["bp"]) if r and r[0]["ap"] and r[0]["bp"] else None
 
     def un(o):
-        j, m, _, cote = o; t = pd.Timestamp(j, tz=ny) + pd.Timedelta(hours=9, minutes=30 + m, seconds=8); s = "TQQQ" if cote > 0 else "SQQQ"; achat = o[2] == o[3]
-        r = bo.get(f"https://data.alpaca.markets/v2/stocks/{s}/quotes", start=t.isoformat(), end=(t + pd.Timedelta(seconds=30)).isoformat(), limit=1, feed="sip").get("quotes") or []
-        if not r or not r[0]["ap"] or not r[0]["bp"]: return None
-        a, b = r[0]["ap"], r[0]["bp"]; ref_ = px[0 if cote > 0 else 1][q[j], m - 1]; mid = (a + b) / 2; paye = a if achat else b; sg = 1 if achat else -1
-        return j, m, s, mid, (a - b) / 2 / mid * 1e4, sg * (paye / ref_ - 1) * 1e4, (r[0]["as"] if achat else r[0]["bs"])
-    d = pd.DataFrame([x for x in bo.en_parallele(un, ordres) if x], columns=["j", "m", "s", "prix", "demi", "cout", "taille"]); d = d[d.cout.abs() < 300]; d["an"] = [x.year for x in d.j]
-    print("== coût mesuré par ordre sur l'ETF x3 (diviser par 3 pour l'exposition)")
-    for (an, s), g in d.groupby(["an", "s"]): print(an, s, len(g), f"ordres, prix {g.prix.median():.2f}, demi-écart médian {g.demi.median():.2f} pb moyen {g.demi.mean():.2f}, coût complet à 8 s moyen {g.cout.mean():+.2f} pb (erreur {g.cout.std() / len(g) ** .5:.2f}), quantité affichée médiane {g.taille.median():.0f}")
-    print("ensemble", f"demi-écart {d.demi.mean() / 3:.2f} pb d'exposition, coût complet {d.cout.mean() / 3:+.2f} pb d'exposition (erreur {d.cout.std() / len(d) ** .5 / 3:.2f})", "| par heure", {f"{(570 + m) // 60}h{(570 + m) % 60:02d}": round(g.demi.mean() / 3, 2) for m, g in d.groupby("m")})
+        j, m, _, c = o; t = pd.Timestamp(j, tz=ny) + pd.Timedelta(hours=9, minutes=30 + m); s = "TQQQ" if c > 0 else "SQQQ"; sg = 1 if o[2] == o[3] else -1; q0, q8 = cote(s, t), cote(s, t + pd.Timedelta(seconds=8))
+        if not q0 or not q8: return None
+        m0, m8 = sum(q0) / 2, sum(q8) / 2; paye = q8[0] if sg > 0 else q8[1]; return j.year, m, s, m0, (q8[0] - q8[1]) / 2 / m8 * 1e4, sg * (paye / m0 - 1) * 1e4, sg
+    d = pd.DataFrame([x for x in bo.en_parallele(un, ordres) if x], columns=["an", "m", "s", "prix", "demi", "cout", "sg"]); e = d.demi > 100; print("écartés", int(e.sum())); d = d[~e]; l = lambda g: f"{len(g)} ordres, prix {g.prix.median():.2f}, demi-écart {g.demi.mean() / 3:.2f} pb, coût complet {g.cout.mean() / 3:+.2f} pb (erreur {g.cout.std() / len(g) ** .5 / 3:.2f}), médiane {g.cout.median() / 3:+.2f}"
+    print("== coût mesuré par ordre, en pb d'exposition au Nasdaq")
+    for an, g in d.groupby("an"): print(an, l(g))
+    for s, g in d.groupby("s"): print(s, l(g))
+    for sg, g in d.groupby("sg"): print("entrées" if sg > 0 else "sorties", l(g))
+    print("ensemble", l(d))
 
 
 def dukas():
@@ -101,8 +119,9 @@ def dukas():
         t0 = time.time()
         with ThreadPoolExecutor(6) as ex: L = [x for _, x in ex.map(bm.fichier, [(s, j) for j in jours]) if isinstance(x, pd.DataFrame)]
         d = pd.concat(L).sort_index().tz_convert(ZoneInfo("America/New_York")); k = d.index.hour * 60 + d.index.minute - 570; d = d.assign(jour=d.index.date, minute=k)[(k >= 0) & (k < 390)]; data = grille(d); print(s, len(L), "fichiers", int(data[5].sum()), "seances completes", f"{time.time() - t0:.0f} s", flush=True)
-        tableau(s, data, None, ((2011, 2015),))
+        (cadences if DEUX else tableau)(s, data, None, ((2011, 2015),))
 
 
+DEUX = len(sys.argv) > 2
 if __name__ == "__main__":
     {"alpaca": alpaca, "avant": dukas}[sys.argv[1]]()
