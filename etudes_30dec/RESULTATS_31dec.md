@@ -97,3 +97,15 @@ Critère : +2 pt/an au moins en moyenne sur 2011, 2015, 2016, rien de perdu les 
 | En ligne | +29,2 % | +25 / +7 / 0 % | 14,0 % | +29,0 %/an, perte 19 % |
 | VIXY seulement si S&P sous sa moyenne 50 j | +29,7 % (+0,4 ; +0,7) | +28 / +7 / +1 % | 14,0 % | pareil |
 | + 25 % de S&P 20 jours après la fin d'une alerte VIX | +31,0 % (+1,9 ; +1,7) | +26 / +9 / +2 % | 14,0 % | +26,4 %/an, perte 23 % |
+
+# Réduire les grosses baisses (31 décembre 2026), référence avec le filtre VIXY à 50 j
+
+Cause des 14 plus grosses baisses : la base à levier dans toutes, l'achat du soir dans presque toutes (-8,4 points en 2025, -6,1 en février 2020).
+
+| Version | 2011-26 | Perte max | 5 pires | 2007-10 | Rejoué (médiane / 1 fois sur 20) |
+|---|---|---|---|---|---|
+| En ligne | +29,7 % | 14,0 % | 12,9 % | 18,9 % | 16,1 % / 21,7 % |
+| A. moitié du levier vendue le jour où l'alerte VIX est confirmée | +30,0 % | 12,9 % | 12,5 % | 18,8 % | 16,3 % / 21,6 % |
+| G. A + levier x0,85 + soir à 0,75x | +28,3 % | 11,6 % | 11,2 % | 17,3 % | 14,5 % / 19,5 % |
+| H. A + levier x0,75 + soir à 0,75x | +27,9 % | 11,6 % | 11,0 % | 16,5 % | 14,0 % / 19,1 % |
+| G en futures (IBKR) | +30,8 % | 14,0 % | 12,1 % | 16,4 % | 15,6 % / 21,8 % |
