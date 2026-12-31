@@ -4,6 +4,7 @@
 
 lanceur.py appelle publier() toutes les 5 minutes en séance, toutes les heures sinon. Le fichier part sur la branche `donnees`, lue par l'app.
 Compte PAPER : ces données sont publiques, comme le dépôt.
+Le capital affiché ajoute les dividendes payés par les ETF, nets d'impôt : le compte paper ne les verse pas. `compte.alpaca` est la valeur brute.
 """
 import base64
 import json
@@ -14,8 +15,9 @@ from datetime import datetime, timedelta, timezone
 
 import requests
 
-from alpaca.data.enums import Adjustment, DataFeed
-from alpaca.data.requests import StockBarsRequest, StockSnapshotRequest
+from alpaca.data.enums import Adjustment, CorporateActionsType, DataFeed
+from alpaca.data.historical.corporate_actions import CorporateActionsClient
+from alpaca.data.requests import CorporateActionsRequest, StockBarsRequest, StockSnapshotRequest
 from alpaca.data.timeframe import TimeFrame
 from alpaca.trading.enums import OrderSide, QueryOrderStatus
 from alpaca.trading.requests import GetCalendarRequest, GetOrdersRequest
@@ -31,6 +33,7 @@ log = logging.getLogger("Suivi")
 PAPER = "https://paper-api.alpaca.markets/v2"
 DEPOT = os.getenv("GITHUB_REPOSITORY", "keujaa-png/us-trading-bot")
 NOMS = ("base", "zone", "soir", "protection")
+RETENUE = 0.30          # impôt américain prélevé à la source sur les dividendes d'un résident de Hong Kong (pas de convention fiscale)
 
 
 def _gh(methode, chemin, **corps):
@@ -127,6 +130,41 @@ def completer(jours: list, capital: float, seances: list, maintenant) -> list:
     return [x for x in jours if x[0] < faites[-1]] + [(faites[-1], round(capital, 2))]
 
 
+def dividendes(ordres, annonces, credites, aujourdhui) -> list:
+    """Dividendes réellement payés par les ETF détenus, nets d'impôt, que le compte n'a pas reçus (Alpaca ne les simule pas en paper).
+
+    Y a droit ce qui est détenu à la clôture de la veille du détachement (ex_date). Compté le jour du paiement, jamais avant.
+    `credites` : les dividendes qu'Alpaca aurait versés lui-même, à ne pas compter deux fois."""
+    out = []
+    for a in annonces:
+        if not a.payable_date or a.payable_date > aujourdhui:
+            continue
+        q = sum(float(o.filled_qty or 0) * (1 if o.side == OrderSide.BUY else -1) for o in ordres if o.symbol == a.symbol and o.filled_at and o.filled_at.astimezone(bz.NY).date() < a.ex_date)
+        if q > 1e-6 and not any(c["symbol"] == a.symbol and str(a.ex_date) <= c["date"] <= str(a.payable_date + timedelta(days=7)) for c in credites):
+            out.append({"s": a.symbol, "ex": str(a.ex_date), "j": str(a.payable_date), "q": round(q, 4), "taux": float(a.rate), "net": round(q * float(a.rate) * (1 - RETENUE), 2)})
+    return sorted(out, key=lambda x: (x["j"], x["s"]))
+
+
+def lire_dividendes(ordres, debut: str, aujourdhui) -> list:
+    cles = os.environ["ALPACA_API_KEY"], os.environ["ALPACA_SECRET_KEY"]
+    titres = sorted({o.symbol for o in ordres if o.filled_at})
+    if not titres:
+        return []
+    try:
+        lus = CorporateActionsClient(*cles).get_corporate_actions(CorporateActionsRequest(symbols=titres, types=[CorporateActionsType.CASH_DIVIDEND], start=datetime.fromisoformat(debut).date(), end=aujourdhui))
+        c = requests.get(f"{PAPER}/account/activities/DIV", params={"after": debut}, timeout=20, headers={"APCA-API-KEY-ID": cles[0], "APCA-API-SECRET-KEY": cles[1]})
+        c.raise_for_status()
+        return dividendes(ordres, lus.data.get("cash_dividends", []), c.json(), aujourdhui)
+    except Exception as e:          # source en panne : on garde les derniers publiés, sinon la perf ferait un faux saut
+        log.warning(f"Dividendes illisibles ({type(e).__name__}) : derniers publiés conservés.")
+        r = _gh("GET", "contents/etat.json?ref=donnees") if os.getenv("GH_TOKEN") else None
+        return json.loads(base64.b64decode(r.json()["content"])).get("dividendes", []) if r is not None and r.ok else []
+
+
+def avec_dividendes(jours: list, div: list) -> list:
+    return [(j, round(v + sum(d["net"] for d in div if d["j"] <= j), 2)) for j, v in jours]
+
+
 def etat(prochain=None) -> dict:
     tc, dc = bz.clients()
     maintenant = datetime.now(bz.NY)
@@ -139,7 +177,10 @@ def etat(prochain=None) -> dict:
     avant = [x for x in jours if x[0] < debut][-1:]
     jours = avant + [x for x in jours if x[0] >= debut]
     seances = [c.date for c in tc.get_calendar(GetCalendarRequest(start=maintenant.date() - timedelta(days=12), end=maintenant.date()))]
-    jours = completer(jours, capital, seances, maintenant)
+    div = lire_dividendes(ordres, debut, maintenant.date())
+    jours = avec_dividendes(completer(jours, capital, seances, maintenant), div)
+    touche = sum(d["net"] for d in div)
+    avant = sum(d["net"] for d in div if d["j"] < jours[-1][0]) if jours else 0      # pour le gain du jour : dividendes déjà payés la veille
     a = datetime.fromisoformat(jours[0][0]) if jours else maintenant
     d = dc.get_stock_bars(StockBarsRequest(symbol_or_symbols="SPY", timeframe=TimeFrame.Day, start=a, adjustment=Adjustment.ALL, feed=DataFeed.IEX)).df
     spy = [(t.astimezone(bz.NY).strftime("%Y-%m-%d"), round(float(v), 2)) for (_, t), v in d["close"].items()]
@@ -156,9 +197,9 @@ def etat(prochain=None) -> dict:
     beta = {"SSO": 2, "QLD": 2, "BIL": 0, "IEF": 0, "GLD": 0, bp.SYMBOLE: 0, bz.HAUSSE: 3, bz.BAISSE: -3}
     return {
         "v": 1, "maj": datetime.now(timezone.utc).isoformat(timespec="seconds"), "ouvert": bool(tc.get_clock().is_open), "debut": debut,
-        "compte": {"capital": round(capital, 2), "veille": float(compte.last_equity), "especes": float(compte.cash), "pouvoir": float(compte.buying_power),
+        "compte": {"capital": round(capital + touche, 2), "alpaca": round(capital, 2), "veille": float(compte.last_equity) + avant, "especes": float(compte.cash), "pouvoir": float(compte.buying_power),
                    "paper": True},
-        "jours": jours, "intra": intra, "spy": spy, "mois": mois(jours, spy),
+        "dividendes": div, "jours": jours, "intra": [(t, round(e + touche, 2)) for t, e in intra], "spy": spy, "mois": mois(jours, spy),
         "positions": [{"s": p.symbol, "q": float(p.qty), "val": round(float(p.market_value), 2), "part": round(float(p.market_value) / capital, 4), "prix": float(p.current_price),
                        "entree": float(p.avg_entry_price), "gain": round(float(p.unrealized_pl), 2), "gpct": round(float(p.unrealized_plpc), 4),
                        "jour": round(float(p.unrealized_intraday_pl or 0), 2), "qui": "protection" if p.symbol == bp.SYMBOLE else "base" if p.symbol in bs.HOLDABLE else "qqq"} for p in positions],

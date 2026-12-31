@@ -63,7 +63,8 @@ function vCompte() {
   <h2>Gain par stratégie</h2>${Object.keys(S).map(k => { const [x] = etatStrat(k); return `<a class="row" href="#strategies/${k}"><span class="nm"><i class="bar" style="background:var(--c-${k})"></i><span><b>${S[k].n}</b><span class="s">${x}</span></span></span><span><b class="${cl(Math.round(st[k].gain))}">${ga(st[k].gain)}</b><span class="s">${pc(st[k].gain / d0)}</span></span></a>` }).join("")}
   <h2>Perf par mois</h2><table><thead><tr><th>Mois</th><th>Toi</th><th>S&amp;P 500</th></tr></thead><tbody>${E.mois.slice().reverse().map(m => `<tr><td>${moisL(m.m)}</td><td class="${cl(m.p)}"><b>${pc(m.p)}</b></td><td class="${cl(m.spy)}">${m.spy === null ? "–" : pc(m.spy)}</td></tr>`).join("")}</tbody></table>
   <h2>Positions</h2>${E.positions.slice().sort((a, b) => Math.abs(b.val) - Math.abs(a.val)).map(p => `<div class="row"><span><b>${esc(NOM[p.s] || p.s)}</b><span class="s">${esc(p.s)} · ${nf(p.part * 100, 0)} % du compte${p.q < 0 ? " · vendeur" : ""}</span></span><span><b>${usd(p.val)}</b><span class="s ${cl(p.gain)}">${ga(p.gain)} (${pc(p.gpct)})</span></span></div>`).join("") || `<p class="empty">Aucune position.</p>`}
-  ${kv("Pouvoir d'achat restant", usd(c.pouvoir))}`;
+  ${kv("Pouvoir d'achat restant", usd(c.pouvoir))}
+  ${E.dividendes?.length ? `<h2>Dividendes</h2><p class="mut">${ga(E.dividendes.reduce((a, d) => a + d.net, 0))} après l'impôt américain de 30 %. Ton compte fictif ne les verse pas : l'app les ajoute au capital et à la perf.</p>${E.dividendes.slice(-8).reverse().map(d => kv(`${esc(NOM[d.s] || d.s)}, payé le ${new Date(d.j + "T12:00:00").toLocaleDateString("fr-FR", { day: "numeric", month: "long" })}`, ga(d.net), "up")).join("")}` : ""}`;
 }
 function jauge(min, max, v, zones, bas) {   // zones : [de, à, couleur] ; bas : [[valeur, texte]]
   const x = a => Math.max(0, Math.min(100, (a - min) / (max - min) * 100)), al = p => p < 14 ? " l" : p > 86 ? " r" : "";

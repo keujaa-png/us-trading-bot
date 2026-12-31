@@ -37,6 +37,14 @@ if __name__ == "__main__":
     s = [date(2026, 12, 28), date(2026, 12, 29), date(2026, 12, 30)]; h = [("2026-12-24", 98344.0), ("2026-12-28", 98561.0)]; q = lambda j, hh, mm=0: datetime(2026, 12, j, hh, mm, tzinfo=lanceur.bz.NY)
     assert suivi.completer(h, 99020, s, q(30, 2)) == h + [("2026-12-29", 99020)] == suivi.completer(h, 99020, s[:2], q(29, 20)) and suivi.completer(h + [("2026-12-29", 99027.0)], 99020, s, q(30, 9, 29))[-1] == ("2026-12-29", 99027.0)
     assert suivi.completer(h + [("2026-12-29", 99027.0)], 99100, s, q(30, 9, 30)) == h + [("2026-12-29", 99027.0), ("2026-12-30", 99100)] and suivi.completer(h, 98500, s[:1], datetime(2026, 12, 27, 12, tzinfo=lanceur.bz.NY)) == h; print("ok dernier point de la courbe, de nuit comme en séance")
+    # dividendes : droit acquis la veille du détachement, comptés au paiement, nets d'impôt, jamais deux fois
+    A = lambda t, ex, p, x: types.SimpleNamespace(symbol=t, ex_date=date(2026, 12, ex), payable_date=p and date(2026, 12, p), rate=x)
+    D = [o("XLP", 1, 100, 90, T(3, 20), "base-a"), o("XLP", -1, 100, 90, T(21, 15), "base-b"), o("XLE", 1, 50, 60, T(21, 15), "base-c"), o("BIL", 1, 10, 91, T(3, 20), "base-d"), o("BIL", -1, 4, 91, T(10, 20), "base-e")]
+    N = [A("XLP", 21, 23, 1.0), A("XLE", 21, 23, 1.0), A("BIL", 22, 28, .5), A("XLP", 21, None, 9.0)]
+    f = lambda j, credites=(): [(x["s"], x["j"], x["net"]) for x in suivi.dividendes(D, N, credites, date(2026, 12, j))]
+    assert f(22) == [] and f(23) == [("XLP", "2026-12-23", 70.0)] and f(28) == f(23) + [("BIL", "2026-12-28", 2.1)]
+    assert f(28, [{"symbol": "XLP", "date": "2026-12-23"}]) == [("BIL", "2026-12-28", 2.1)] and f(28, [{"symbol": "XLP", "date": "2026-09-23"}]) == f(28)
+    assert suivi.avec_dividendes([("2026-12-22", 1000), ("2026-12-23", 990), ("2026-12-29", 995)], suivi.dividendes(D, N, [], date(2026, 12, 31))) == [("2026-12-22", 1000), ("2026-12-23", 1060.0), ("2026-12-29", 1067.1)]; print("ok dividendes")
     # abonnement chiffré par le vrai code de l'app, ouvert par le vrai code du robot
     app = open("docs/app.js").read(); f = re.search(r"const b64 = .*?;\n", app).group(0) + re.search(r"async function sceller.*?\n}\n", app, re.S).group(0)
     abo = {"endpoint": "https://web.push.apple.com/abc", "keys": {"p256dh": "k", "auth": "a"}, "genres": ["bugs", "mois"]}
