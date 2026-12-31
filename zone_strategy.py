@@ -5,7 +5,8 @@ Chaque séance va de la minute 0 (9h30-9h31 à New York) à la minute 389 (15h59
 - Borne haute = max(ouverture, clôture de la veille) x (1 + zone) ; borne basse = min(...) x (1 - zone).
 - Contrôle à 10h00, 10h30, ... 15h30 seulement.
 - Achat si le prix dépasse la borne haute et le VWAP ; vente à découvert si l'inverse.
-- Sortie si le prix repasse max(borne haute, VWAP) (ou l'inverse), et toujours avant 16h00.
+- Sortie si le prix repasse le VWAP (prix moyen de la séance), et toujours avant 16h00.
+  Jusqu'au 30 déc. 2026, la sortie se faisait aussi dès le retour dans la zone : plus d'ordres et un peu moins de gain (voir README).
 """
 import numpy as np
 import pandas as pd
@@ -42,9 +43,7 @@ def bornes(passees: list, ouverture: float, cloture_veille: float, minute: int) 
 def decider(position: int, prix: float, haut: float, bas: float, vw: float) -> int:
     """position et résultat : +1 acheteur, -1 vendeur, 0 à plat."""
     seuil_haut, seuil_bas = max(haut, vw), min(bas, vw)
-    if position > 0 and prix < seuil_haut:
-        position = 0
-    elif position < 0 and prix > seuil_bas:
+    if position > 0 and prix < vw or position < 0 and prix > vw:
         position = 0
     if position == 0:
         if prix > seuil_haut:

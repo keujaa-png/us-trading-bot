@@ -6,7 +6,7 @@ const $ = i => document.getElementById(i), esc = s => String(s ?? "").replace(/[
 const store = { get(k, d) { try { const v = localStorage.getItem("robots." + k); return v === null ? d : JSON.parse(v) } catch { return d } }, set(k, v) { try { localStorage.setItem("robots." + k, JSON.stringify(v)) } catch {} } };
 const S = {
   base: { n: "Dual Momentum", d: "Suit les secteurs les plus forts et la tendance du S&P 500 et du Nasdaq. Change en fin de mois, ou de semaine si la tendance tourne." },
-  zone: { n: "Zone de bruit", d: "Parie sur la hausse (TQQQ) ou la baisse (SQQQ) du Nasdaq quand QQQ sort de son amplitude normale. Contrôle toutes les 30 min, tout est fermé avant la clôture.", ref: "Au test : 39 % de trades gagnants, les gains sont plus gros que les pertes." },
+  zone: { n: "Zone de bruit", d: "Parie sur la hausse (TQQQ) ou la baisse (SQQQ) du Nasdaq quand QQQ sort de son amplitude normale. Sort quand QQQ repasse son prix moyen du jour. Contrôle toutes les 30 min, tout est fermé avant la clôture.", ref: "Au test : 39 % de trades gagnants, les gains sont plus gros que les pertes." },
   soir: { n: "Achat du soir", d: "Achète le Nasdaq ×3 (TQQQ) à la clôture quand QQQ finit près de son plus bas du jour, et le revend à l'ouverture.", ref: "Au test : 57 % de nuits gagnantes, environ 45 nuits par an." },
   protection: { n: "Protection krach", d: "Met 10 % du compte sur VIXY quand la peur à 1 mois dépasse la peur à 3 mois, 20 % si le S&P 500 est aussi sous sa moyenne 200 jours.", ref: "Au test : 3 alertes sur 10 gagnantes. C'est une assurance." }
 };
