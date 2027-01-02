@@ -34,7 +34,10 @@ from alpaca.trading.requests import GetOrdersRequest, MarketOrderRequest
 import zone_strategy as zs
 
 SYMBOLE = "QQQ"                  # le signal
-HAUSSE, BAISSE, LEVIER = "TQQQ", "SQQQ", 3      # ce qu'on achète (choix de Jack, 30 déc. 2026)
+HAUSSE, BAISSE, LEVIER, MARGE_MIN = "TQQQ", "SQQQ", 3, 50.0      # ce qu'on achète (choix de Jack, 30 déc. 2026)
+FUTURES = os.getenv("COURTIER", "alpaca").strip().lower() == "ibkr" and os.getenv("IBKR_FUTURES", "oui").strip().lower() != "non"
+if FUTURES:                      # chez IBKR : contrats à terme sur le Nasdaq (MNQ), acheteurs (« + ») ou vendeurs (« - »), pour libérer la marge (choix de Jack, 2 janv. 2027)
+    HAUSSE, BAISSE, LEVIER, MARGE_MIN = "MNQ+", "MNQ-", 1, 5.0
 TITRES = (SYMBOLE, HAUSSE, BAISSE)
 EXPO_ZONE = 2.0                  # « au maximum permis » : la marge du compte limite à ~1x avec SSO et QLD en portefeuille, ~1,4x avec un seul, ~1,9x sans
 RISQUE_JOUR = 0.025              # quand le Nasdaq s'agite, la taille baisse : 2,5 % du capital / écart type quotidien de QQQ sur 14 séances (choix de Jack, 30 déc. 2026)
@@ -143,15 +146,15 @@ def taille(tc, dc, titre: str, expo: float, nuit: bool = False) -> tuple[int, fl
     """(quantité, prix) pour une exposition de `expo` fois le capital, sans dépasser 95 % de ce que la marge du titre permet."""
     compte = tc.get_account()
     pouvoir = float(compte.buying_power)
-    if nuit:
+    if nuit and not FUTURES:
         pouvoir = min(pouvoir, float(getattr(compte, "regt_buying_power", None) or pouvoir))
     try:
         a = tc.get_asset(titre)
-        marge = max(50.0, float(a.margin_requirement_long or 100), float(a.maintenance_margin_requirement or 100))
+        marge = max(MARGE_MIN, float(a.margin_requirement_long or 100), float(a.maintenance_margin_requirement or 100))
     except Exception as e:
         log.warning(f"Marge de {titre} illisible ({type(e).__name__}) : comptée à 100 %.")
         marge = 100.0
-    prix = float(dc.get_stock_latest_trade(StockLatestTradeRequest(symbol_or_symbols=titre, feed=DataFeed.IEX))[titre].price)
+    prix = tc.valeur(titre) if FUTURES else float(dc.get_stock_latest_trade(StockLatestTradeRequest(symbol_or_symbols=titre, feed=DataFeed.IEX))[titre].price)
     montant = min(float(compte.equity) * min(expo, EXPO_MAX) / LEVIER, pouvoir * 0.95 * 50 / marge)      # le pouvoir d'achat suppose 50 % de marge
     return int(montant // prix), prix
 
@@ -282,8 +285,9 @@ def rapport() -> str:
     for o in {o.id: o for o in ordres}.values():
         if (o.client_order_id or "").startswith("zone-") and float(o.filled_qty or 0) > 0:
             v = float(o.filled_qty) * float(o.filled_avg_price)
+            gagne = 1 if o.symbol.endswith("-") else -1        # un contrat vendu gagne quand son prix baisse
             j = lignes.setdefault(o.filled_at.astimezone(NY).date(), [0.0, 0.0, 0])
-            j[0] += v if o.side == OrderSide.SELL else -v
+            j[0] += (-v if o.side == OrderSide.SELL else v) * gagne
             j[1] = max(j[1], v)
             j[2] += 1
     if not lignes:

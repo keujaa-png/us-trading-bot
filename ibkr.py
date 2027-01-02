@@ -26,12 +26,16 @@ from alpaca.common.exceptions import APIError
 from alpaca.data.enums import DataFeed
 from alpaca.data.requests import StockLatestTradeRequest
 from alpaca.trading.enums import OrderSide, OrderStatus, QueryOrderStatus
-from ib_async import IB, MarketOrder, Stock, StartupFetch
+from alpaca.trading.requests import GetCalendarRequest
+from ib_async import IB, Future, MarketOrder, Stock, StartupFetch
 
 NY = ZoneInfo("America/New_York")
 LECTURES = StartupFetch.POSITIONS | StartupFetch.ORDERS_OPEN | StartupFetch.ORDERS_COMPLETE | StartupFetch.ACCOUNT_UPDATES | StartupFetch.EXECUTIONS
 REPOS = 60                  # secondes sans usage après lesquelles la connexion est refaite (elle n'est pas lue entre deux rendez-vous)
 ORDRE_MAX = 1.05            # aucun achat ne dépasse 105 % du capital, quoi que demande un robot
+# Contrats à terme. Un robot en voit deux « titres » : « MNQ+ » (contrats achetés) et « MNQ- » (contrats vendus), toujours en quantité positive ; acheter « MNQ- », c'est vendre le contrat.
+# bourse, dollars par point, ETF qui suit le même marché et rapport de prix de secours, ordre maximal en fois le capital, jours d'avance pour passer à l'échéance suivante
+FUTURES = {"MNQ": ("CME", 2, "QQQ", 41.5, 2.1, 7), "ZT": ("CBOT", 2000, "SHY", 1.256, 3.4, 7), "UB": ("CBOT", 1000, "TLT", 1.344, 0.7, 12), "MWN": ("CBOT", 100, "TLT", 1.344, 0.7, 12)}
 FINIS = {OrderStatus.FILLED, OrderStatus.CANCELED, OrderStatus.REJECTED, OrderStatus.EXPIRED}
 ETATS = {"Filled": OrderStatus.FILLED, "Cancelled": OrderStatus.CANCELED, "ApiCancelled": OrderStatus.CANCELED, "Inactive": OrderStatus.REJECTED}
 log = logging.getLogger("IBKR")
@@ -44,6 +48,23 @@ class Refus(RuntimeError):
 
 class TropPetit(APIError):
     """Moins d'une action entière : IBKR ne vend pas de fractions par ce canal."""
+
+
+def racine(titre: str) -> tuple:
+    """(contrat, +1 ou -1) pour un titre de futures, (None, 1) pour une action."""
+    return (titre[:-1], 1 if titre[-1] == "+" else -1) if titre[-1] in "+-" and titre[:-1] in FUTURES else (None, 1)
+
+
+def echeance(nom: str, jour) -> str:
+    """Mois du contrat à traiter ce jour-là (mars, juin, septembre, décembre), en quittant le précédent assez tôt : avant la livraison pour le Trésor, avant le 3e vendredi pour le Nasdaq."""
+    a, m = jour.year, (jour.month + 2) // 3 * 3
+    while True:
+        fin = datetime(a, m, 1).date()
+        if nom == "MNQ":
+            fin += timedelta(days=(4 - fin.weekday()) % 7 + 14)
+        if fin > jour + timedelta(days=FUTURES[nom][5]):
+            return f"{a}{m:02d}"
+        a, m = (a + 1, 3) if m == 12 else (a, m + 3)
 
 
 def nombre(x, defaut=0.0) -> float:
@@ -118,7 +139,7 @@ def objet(ident, titre, sens, qte, envoye, statut, fait, prix, quand):
 class Compte:
     def __init__(self, marche, donnees, client: int = 71, ib=None):
         self.marche, self.donnees, self.client, self.ib = marche, donnees, client, ib or IB()
-        self.compte, self.journal, self.vu, self.contrats = None, None, 0.0, {}
+        self.compte, self.journal, self.vu, self.contrats, self.rapports = None, None, 0.0, {}, {}
         atexit.register(self.fermer)
 
     # --- connexion
@@ -194,41 +215,98 @@ class Compte:
     def get_all_positions(self) -> list:
         ib = self._pret()
         cours = {p.contract.conId: nombre(p.marketPrice) for p in ib.portfolio(self.compte)}
-        out = []
+        out, futures = [], {}
         for p in ib.positions(self.compte):
             q, c = nombre(p.position), p.contract
             if not q:
+                continue
+            if c.secType == "FUT" and c.symbol in FUTURES:
+                titre, points = c.symbol + ("+" if q > 0 else "-"), FUTURES[c.symbol][1]
+                px = (cours.get(c.conId) or nombre(p.avgCost) / points) * points
+                a = futures.setdefault(titre, [0.0, 0.0, 0.0, []]); a[0] += abs(q); a[1] += abs(q) * px; a[2] += q * (px - nombre(p.avgCost)); a[3].append(c.conId)
                 continue
             action = c.secType == "STK" and c.currency == "USD"
             nom = c.symbol if action else f"{c.symbol}/{c.secType}/{c.currency}"      # inconnu des robots : signalé après la clôture
             px = cours.get(c.conId) or (self._prix(nom) if action else nombre(p.avgCost))
             out.append(SimpleNamespace(symbol=nom, qty=str(q), market_value=str(q * px), current_price=str(px), avg_entry_price=str(nombre(p.avgCost)),
                                        unrealized_pl=str(q * (px - nombre(p.avgCost)))))
-        return out
+        return out + [SimpleNamespace(symbol=t, qty=str(q), market_value=str(v), current_price=str(v / q), avg_entry_price="0", unrealized_pl=str(gain), contrats=ids) for t, (q, v, gain, ids) in futures.items()]
+
+    # --- contrats à terme
+
+    def _tenus(self, titre: str) -> list:
+        """[(contrat, quantité)] détenus sous ce titre, le plus gros d'abord ; plusieurs seulement pendant un changement d'échéance."""
+        nom, cote = racine(titre)
+        return sorted(((p.contract, abs(nombre(p.position))) for p in self._pret().positions(self.compte)
+                       if p.contract.secType == "FUT" and p.contract.symbol == nom and nombre(p.position) * cote > 0), key=lambda x: -x[1])
+
+    def a_rouler(self, titre: str) -> bool:
+        """Le contrat détenu n'est plus celui de l'échéance à traiter."""
+        vise = self._contrat(titre).conId
+        return any(c.conId != vise for c, _ in self._tenus(titre))
+
+    def valeur(self, titre: str) -> float:
+        """Montant en dollars d'un contrat : cours x dollars par point."""
+        return self._cours(racine(titre)[0], self._contrat(titre)) * FUTURES[racine(titre)[0]][1]
+
+    def _cours(self, nom: str, contrat) -> float:
+        """Cours du contrat, pour dimensionner seulement. Lu une fois par jour chez IBKR (différé de 15 min, gratuit), puis suivi avec l'ETF du même marché."""
+        _, _, etf, secours, _, _ = FUTURES[nom]
+        prix, jour = self._prix(etf), datetime.now(NY).date()
+        if self.rapports.get(nom, (None,))[0] != jour:
+            r = None
+            try:
+                ib = self._pret(); ib.reqMarketDataType(3)
+                t = ib.reqTickers(contrat)[0]
+                r = next((x / prix for x in (nombre(t.marketPrice()), nombre(t.close)) if x == x and x > 0), None)
+            except Exception as e:
+                log.warning(f"Cours de {nom} illisible chez IBKR ({type(e).__name__}).")
+            connu = nombre(self.journal.info(f"rapport-{nom}")) or secours
+            if r is None or abs(r / connu - 1) > 0.15:
+                log.warning(f"{nom} : cours {'absent' if r is None else 'anormal'}, estimé d'après {etf}.")
+                r = connu
+            else:
+                self.journal.info(f"rapport-{nom}", repr(r))
+            self.rapports[nom] = (jour, r)
+        return prix * self.rapports[nom][1]
+
+    def _ouverture(self) -> str:
+        """Prochaine ouverture de Wall Street, au format d'IBKR."""
+        ici = datetime.now(NY)
+        for c in self.marche.get_calendar(GetCalendarRequest(start=ici.date(), end=ici.date() + timedelta(days=10))):
+            o = c.open if c.open.tzinfo else c.open.replace(tzinfo=NY)
+            if o > ici:
+                return f"{o:%Y%m%d %H:%M:%S} US/Eastern"
+        raise APIError("Prochaine ouverture illisible.")
 
     def _prix(self, titre: str) -> float:
         return float(self.donnees.get_stock_latest_trade(StockLatestTradeRequest(symbol_or_symbols=titre, feed=DataFeed.IEX))[titre].price)
 
     def _contrat(self, titre: str):
-        if titre not in self.contrats:
-            c = Stock(titre, "SMART", "USD")
+        nom, _ = racine(titre)
+        cle = (nom, echeance(nom, datetime.now(NY).date())) if nom else titre
+        if cle not in self.contrats:
+            c = Future(nom, cle[1], FUTURES[nom][0], currency="USD") if nom else Stock(titre, "SMART", "USD")
             ok = self._pret().qualifyContracts(c)
             if not ok or ok[0] is None or not ok[0].conId:
                 raise APIError(f"{titre} introuvable chez IBKR.")
-            self.contrats[titre] = ok[0]
-        return self.contrats[titre]
+            if nom and nombre(ok[0].multiplier, FUTURES[nom][1]) != FUTURES[nom][1]:
+                raise APIError(f"{nom} : taille de contrat inattendue ({ok[0].multiplier}).")
+            self.contrats[cle] = ok[0]
+        return self.contrats[cle]
 
     def _essai(self, titre: str, sens: int, qte: int):
         """Simulation d'IBKR (« what-if ») : marge et refus éventuel, sans rien envoyer."""
         contrat = self._contrat(titre)
-        s = self._pret().whatIfOrder(contrat, MarketOrder("BUY" if sens > 0 else "SELL", qte, account=self.compte, tif="DAY"))
+        s = self._pret().whatIfOrder(contrat, MarketOrder("BUY" if sens * racine(titre)[1] > 0 else "SELL", qte, account=self.compte, tif="DAY", outsideRth=bool(racine(titre)[0])))
         if s.whatIfErrorCode:
             raise refus(s.whatIfErrorString or f"refus {s.whatIfErrorCode}")
         return s
 
     def get_asset(self, titre: str):
         """Marge exigée par IBKR sur CE compte pour un achat, en % de la valeur."""
-        s, valeur = self._essai(titre, 1, 10), 10 * self._prix(titre) * self._valeurs()[2]
+        nom, n = racine(titre)[0], 1 if racine(titre)[0] else 10
+        s, valeur = self._essai(titre, 1, n), n * (self.valeur(titre) if nom else self._prix(titre)) * self._valeurs()[2]
         marge, maintien = (100 * nombre(x) / valeur for x in (s.initMarginChange, s.maintMarginChange))
         if marge <= 0:
             raise APIError(f"Marge de {titre} illisible.")
@@ -241,23 +319,36 @@ class Compte:
         ib = self._pret()
         if self.journal.connu(ident):
             raise APIError("client_order_id must be unique")
-        prix = self._prix(titre)
+        nom, cote = racine(titre)
+        prix = self.valeur(titre) if nom else self._prix(titre)
+        contrat = None
         qte = int(float(r.qty)) if r.qty else int(float(r.notional) / prix + (0.5 if sens < 0 else 0))
         if sens < 0:            # jamais de vente à découvert, même si une vente attend déjà
-            ouverts = sum(int(nombre(t.orderStatus.remaining) or nombre(t.order.totalQuantity)) for t in self._ouverts([titre]) if t.order.action == "SELL")
-            qte = min(qte, int(sum(nombre(p.position) for p in ib.positions(self.compte) if p.contract.symbol == titre and p.contract.secType == "STK")) - ouverts)
+            ouverts = sum(int(nombre(t.orderStatus.remaining) or nombre(t.order.totalQuantity)) for t in self._ouverts([titre]) if self._titre(t)[1] < 0)
+            if nom:             # on ferme le contrat réellement détenu, même si l'échéance à traiter a changé
+                tenus = self._tenus(titre)
+                contrat = tenus[0][0] if tenus else None
+                qte = min(qte, int(tenus[0][1]) if tenus else 0, int(sum(q for _, q in tenus)) - ouverts)
+            else:
+                qte = min(qte, int(sum(nombre(p.position) for p in ib.positions(self.compte) if p.contract.symbol == titre and p.contract.secType == "STK")) - ouverts)
         if qte < 1:
-            raise TropPetit(f"{titre} : moins d'une action à {'acheter' if sens > 0 else 'vendre'}.")
-        contrat = self._contrat(titre)
+            raise TropPetit(f"{titre} : moins d'{'un contrat' if nom else 'une action'} à {'acheter' if sens > 0 else 'vendre'}.")
+        if contrat is None:
+            contrat = self._contrat(titre)
+        elif not contrat.exchange:         # IBKR ne donne pas la bourse dans la liste des positions
+            contrat.exchange = FUTURES[nom][0]
         if sens > 0:
             capital = float(self.get_account().equity)
-            if qte * prix > ORDRE_MAX * capital:
+            if qte * prix > (FUTURES[nom][4] if nom else ORDRE_MAX) * capital:
                 raise APIError(f"Achat de {qte} {titre} bloqué : {qte * prix / capital:.0%} du capital en un seul ordre.")
             s = self._essai(titre, sens, qte)
             if s.equityWithLoanAfter and nombre(s.equityWithLoanAfter) < nombre(s.initMarginAfter):
                 raise APIError(f"insufficient buying power: {qte} {titre} dépasse la marge disponible.")
         self.journal.inscrire(ident, titre, sens, qte)
-        t = ib.placeOrder(contrat, MarketOrder("BUY" if sens > 0 else "SELL", qte, orderRef=ident, account=self.compte, tif="DAY", outsideRth=False))
+        plus = {"tif": "DAY", "outsideRth": bool(nom)}      # futures : la séance officielle du Trésor finit à 15h00, il faut pouvoir traiter jusqu'à 16h00
+        if nom and not self.marche.get_clock().is_open:      # les futures cotent la nuit : la vente doit attendre l'ouverture de la Bourse
+            plus.update(tif="GTC", goodAfterTime=self._ouverture())
+        t = ib.placeOrder(contrat, MarketOrder("BUY" if sens * cote > 0 else "SELL", qte, orderRef=ident, account=self.compte, **plus))
         fin = time.monotonic() + 10
         while t.orderStatus.status in ("PendingSubmit", "ApiPending", "") and time.monotonic() < fin:
             ib.sleep(0.1)
@@ -279,7 +370,15 @@ class Compte:
 
     def _ouverts(self, titres=None) -> list:
         """Ordres en attente chez IBKR sur ce compte, y compris ceux d'un autre programme."""
-        return [t for t in self._pret().reqAllOpenOrders() if t.order.account in ("", self.compte) and not t.isDone() and (not titres or t.contract.symbol in titres)]
+        return [t for t in self._pret().reqAllOpenOrders() if t.order.account in ("", self.compte) and not t.isDone() and (not titres or self._titre(t)[0] in titres)]
+
+    def _titre(self, t) -> tuple:
+        """(titre vu par les robots, sens vu par les robots) d'un ordre en attente."""
+        sens = 1 if t.order.action == "BUY" else -1
+        if t.contract.secType != "FUT":
+            return t.contract.symbol, sens
+        o = self.journal.lire(t.order.orderRef) if t.order.orderRef else []
+        return (o[0].symbol, 1 if o[0].side == OrderSide.BUY else -1) if o else (t.contract.symbol, sens)
 
     def _suivre(self, t):
         s = t.orderStatus
@@ -316,7 +415,7 @@ class Compte:
         titres = set(r.symbols or [])
         self._actualiser()
         if r.status == QueryOrderStatus.OPEN:
-            return [objet(t.order.orderRef or str(t.order.permId), t.contract.symbol, 1 if t.order.action == "BUY" else -1, int(nombre(t.order.totalQuantity)), maintenant(),
+            return [objet(t.order.orderRef or str(t.order.permId), *self._titre(t), int(nombre(t.order.totalQuantity)), maintenant(),
                           OrderStatus.ACCEPTED.value, nombre(t.orderStatus.filled), None, None) for t in self._ouverts(titres)]
         utc = lambda d: d if d is None or d.tzinfo else d.replace(tzinfo=timezone.utc)
         lot = [o for o in self.journal.lire() if (not titres or o.symbol in titres) and (r.status == QueryOrderStatus.ALL or o.status in FINIS)
@@ -344,6 +443,7 @@ def verifier() -> int:
     """Tout ce qui empêcherait les robots de bien tourner sur ce compte. Renvoie le nombre de problèmes. Aucun ordre."""
     import base_strategy as bs
     import bot_protection as bp
+    import bot_taux
     import bot_zone as bz
     from alpaca.data.historical import StockHistoricalDataClient
     from alpaca.trading.client import TradingClient
@@ -362,9 +462,12 @@ def verifier() -> int:
     convertis = investi > 0 or a.dollars >= 0.9 * capital
     dire(convertis, f"Dollars disponibles : {a.dollars:,.0f} $" + ("" if convertis else ". Convertis l'argent du compte en dollars, sinon IBKR t'en prêtera, avec des intérêts"), bloque=False)
     dire(a.allers_retours == "-1", "Allers-retours dans la journée : " + ("non limités" if a.allers_retours == "-1" else f"{a.allers_retours} restants (il en faut un par jour à la zone de bruit)" if a.allers_retours != "?" else "non précisé par IBKR"), bloque=False)
-    for t in sorted({*bs.HOLDABLE, bz.HAUSSE, bz.BAISSE, bp.SYMBOLE}):
+    for t in sorted({*bs.HOLDABLE, bz.HAUSSE, bz.BAISSE, bp.SYMBOLE, *(bot_taux.TITRES if bz.FUTURES else ())}):
         try:
             x = c.get_asset(t)
+            if racine(t)[0]:
+                dire(True, f"{t[:-1]} {'acheté' if t[-1] == '+' else 'vendu'} : autorisé, échéance {echeance(t[:-1], datetime.now(NY).date())}, {c.valeur(t):,.0f} $ par contrat, marge {float(x.margin_requirement_long):.1f} %")
+                continue
             dire(t not in (bz.HAUSSE, bz.BAISSE) or x.marginable, f"{t} : autorisé, marge {float(x.margin_requirement_long):.0f} %" + ("" if x.marginable else " (pas d'achat à crédit : il faut un compte sur marge)"))
         except Exception as e:
             dire(False, f"{t} : {e}")

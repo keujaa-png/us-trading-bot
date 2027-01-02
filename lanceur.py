@@ -36,6 +36,7 @@ from alpaca.trading.requests import GetCalendarRequest, GetOrdersRequest
 import base_strategy as bs
 import bot_protection
 import bot_soir
+import bot_taux
 import bot_tresor
 import bot_zone as bz
 import notif
@@ -45,7 +46,8 @@ log = logging.getLogger("Lanceur")
 ZONE_ACTIVE = True                     # False pour couper la zone de bruit (TQQQ/SQQQ)
 SOIR_ACTIF = True                      # False pour couper l'achat du soir (TQQQ)
 PROTECTION_ACTIVE = True               # False pour couper la protection krach (VIXY)
-TRESOR_ACTIF = True                    # False pour couper le Trésor de fin de mois (TMF)
+TRESOR_ACTIF = not bz.FUTURES          # False pour couper le Trésor de fin de mois (TMF) ; remplacé par les futures chez IBKR
+TAUX_ACTIF = bz.FUTURES                # Trésor en futures, chez IBKR seulement : tendance du 2 ans et fin de mois (bot_taux.py)
 TOLERANCE = timedelta(minutes=8)       # au-delà, un rendez-vous manqué est abandonné
 MARGE = timedelta(minutes=22)          # pas de relais si un rendez-vous approche : GitHub met parfois plusieurs minutes à démarrer
 
@@ -141,7 +143,7 @@ def controle_final(jour=None):
         log.error(f"Dual Momentum + tendance pèse {socle:.0%} du compte au lieu d'environ 100 %.")
     for t in bz.TITRES:                # seul l'achat du soir garde du TQQQ, pour un tiers du compte environ
         q = part.get(t, 0.0)
-        if q and (t != bz.HAUSSE or not 0 < q <= 0.45):
+        if q and (t != bz.HAUSSE or not 0 < q <= 1.35 / bz.LEVIER):
             log.error(f"Position {t} anormale après la clôture : {q:.0%} du compte.")
         elif q and not tc.get_orders(GetOrdersRequest(status=QueryOrderStatus.OPEN, symbols=[t])):
             log.error(f"{t} gardé cette nuit ({q:.0%} du compte) sans revente déposée pour l'ouverture.")
@@ -149,7 +151,10 @@ def controle_final(jour=None):
         log.error(f"{bot_protection.SYMBOLE} pèse {part[bot_protection.SYMBOLE]:.0%} du compte au lieu de {bot_protection.PART:.0%} ou {bot_protection.PART_FORTE:.0%}.")
     if TRESOR_ACTIF and (pb := bot_tresor.anomalie(tc, jour or datetime.now(bz.NY).date(), part.get(bot_tresor.SYMBOLE, 0.0))):
         log.error(pb)
-    inconnus = sorted(set(part) - set(bs.HOLDABLE) - {*bz.TITRES, bot_protection.SYMBOLE, bot_tresor.SYMBOLE})
+    if TAUX_ACTIF:
+        for pb in bot_taux.anomalies(tc, jour or datetime.now(bz.NY).date(), part):
+            log.error(pb)
+    inconnus = sorted(set(part) - set(bs.HOLDABLE) - {*bz.TITRES, bot_protection.SYMBOLE, bot_tresor.SYMBOLE} - (set(bot_taux.TITRES) if TAUX_ACTIF else set()))
     if inconnus:
         log.error(f"Positions qui n'appartiennent à aucune stratégie : {', '.join(inconnus)}.")
     log.info("Compte après la clôture : " + (", ".join(f"{k} {v:.0%}" for k, v in sorted(part.items())) or "vide"))
@@ -172,6 +177,8 @@ def programme(ouverture: datetime, fermeture: datetime, reequilibrage: bool = Fa
     if PROTECTION_ACTIVE:
         p.append((fermeture - timedelta(minutes=3), "protection-lecture", bot_protection.lire))
         p.append((fermeture - timedelta(seconds=90), "protection", bot_protection.agir))
+    if TAUX_ACTIF:
+        p.append((fermeture - timedelta(seconds=75), "taux", bot_taux.agir))
     if TRESOR_ACTIF:
         p.append((fermeture - timedelta(seconds=75), "tresor", bot_tresor.agir))
     if SOIR_ACTIF:
@@ -246,7 +253,7 @@ def principal(max_minutes: int, maintenant=lambda: datetime.now(bz.NY), dormir=p
 
 
 def resumer():
-    resume = "\n".join([bz.rapport()] * ZONE_ACTIVE + [bot_soir.rapport()] * SOIR_ACTIF + [bot_protection.rapport()] * PROTECTION_ACTIVE + [bot_tresor.rapport()] * TRESOR_ACTIF)
+    resume = "\n".join([bz.rapport()] * ZONE_ACTIVE + [bot_soir.rapport()] * SOIR_ACTIF + [bot_protection.rapport()] * PROTECTION_ACTIVE + [bot_tresor.rapport()] * TRESOR_ACTIF + [bot_taux.rapport()] * TAUX_ACTIF)
     log.info(resume)
     if os.getenv("GITHUB_STEP_SUMMARY"):
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:

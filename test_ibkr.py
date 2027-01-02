@@ -158,6 +158,7 @@ def refuse(f, mot):
 
 
 if __name__ == "__main__":
+    lanceur.TRESOR_ACTIF = False      # testé à part : test_tresor.py
     logging.disable(logging.CRITICAL); signatures(); print("ok appels conformes à la bibliothèque IBKR")
     d = tz.barres_simulees(70, seed=8); ref = tz.reference(d); s = ts.signaux(d); jours = sorted({k[0] for k in ref}); j0 = jours[0]; midi = datetime(j0.year, j0.month, j0.day, 12, 0, tzinfo=NY)
 
@@ -226,8 +227,8 @@ if __name__ == "__main__":
     cible = bs.decide(clotures(1), True, True)["targets"]; part = {k: q * ib.px(k) / ib.capital() for k, q in ib.pos.items()}
     assert set(part) == set(cible) and all(-.002 <= cible[k] - part[k] <= ib.px(k) / ib.capital() + .002 for k in cible) and {"SSO", "QLD"} <= set(part); n = len(ib.envoyes)
     H.t = f + timedelta(minutes=2); bot_base.run(); assert len(ib.envoyes) == n; print(f"ok Dual Momentum : {len(part)} titres à la bonne taille, une seule fois")
-    vrai = bp.signal; bp.signal = lambda m: (30.0, 25.0, True); bp._lecture.clear(); H.t = f.replace(hour=15, minute=58, second=30); bp.agir(); v = ib.pos["VIXY"] * ib.px("VIXY") / ib.capital(); assert .19 < v <= .20
-    H.t += timedelta(days=1); bp.signal = lambda m: (20.0, 25.0, False); bp._lecture.clear(); bp.agir(); assert "VIXY" not in ib.pos; bp.signal = vrai; print("ok protection VIXY : 20 % puis vendue")
+    vrai = bp.signal; bp.signal = lambda m: (30.0, 25.0, 0.20); bp._lecture.clear(); H.t = f.replace(hour=15, minute=58, second=30); bp.agir(); v = ib.pos["VIXY"] * ib.px("VIXY") / ib.capital(); assert .19 < v <= .20
+    H.t += timedelta(days=1); bp.signal = lambda m: (20.0, 25.0, 0.0); bp._lecture.clear(); bp.agir(); assert "VIXY" not in ib.pos; bp.signal = vrai; print("ok protection VIXY : 20 % puis vendue")
     H.t = f + timedelta(days=1, minutes=3); bot_base.fetch_closes = lambda dc: clotures(-1); bot_base.run(); assert abs(ib.pos["SSO"] * ib.px("SSO") / ib.capital() - .10) < .003; print("ok filtre crédit : moitié du levier vendue")
     ib.interdits["QLD"] = "No trading permission"; avant = len(ib.envoyes)
     k = jours[jours.index(j) + 2]; bot_base.fetch_closes = lambda dc: clotures(1); H.t = datetime(k.year, k.month, k.day, 15, 51, tzinfo=NY); vus = []; vrai = bot_base.log.error; bot_base.log.error = vus.append; bot_base.run(); bot_base.log.error = vrai; assert any("No trading permission" in x for x in vus) and len(ib.envoyes) > avant and ib.pos["SSO"] * ib.px("SSO") / ib.capital() > .19; print("ok un titre refusé n'arrête pas les autres")

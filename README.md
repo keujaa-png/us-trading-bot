@@ -76,7 +76,10 @@ Tests hors ligne : `test_protection.py`. Elle refuse aussi de tourner si `PAPER_
 
 `ibkr.py` remplace le compte Alpaca par un compte IBKR (`COURTIER=ibkr`), `serveur.py` fait tourner les robots sans GitHub, `ibkr-serveur/` contient
 l'installation et le mode d'emploi. Paper par défaut ; l'argent réel est refusé tant que le titulaire n'a pas écrit le numéro du compte sur son serveur.
-Tests hors ligne : `test_ibkr.py`.
+Avec IBKR, la zone et l'achat du soir passent par des contrats à terme sur le Nasdaq (MNQ) au lieu de TQQQ et SQQQ : même signal, même taille, environ 8 % de marge au lieu de 75 %.
+`bot_taux.py` ajoute le Trésor en futures : tendance du 2 ans (ZT, 3 fois le capital) et fin de mois (UB, 30 % du capital, achat les 5 dernières séances, vente les 5 premières),
+à la place de TMF. Simulation 2011-2026 : +39 %/an, perte max 13,1 %. `IBKR_FUTURES=non` revient aux ETF. Jamais essayé sur un vrai compte IBKR : paper d'abord.
+Tests hors ligne : `test_ibkr.py` (ETF), `test_futures.py` (contrats à terme).
 
 ## Robot : Trésor fin de mois (paper, actif depuis le 2 janv. 2027)
 
