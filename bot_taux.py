@@ -87,9 +87,12 @@ def canada(dc, jours: int = 1100) -> pd.DataFrame:
     lire = lambda pas, debut, fin: dc.get_stock_bars(StockBarsRequest(symbol_or_symbols=titres, timeframe=pas, start=debut, end=fin, adjustment=Adjustment.ALL, feed=DataFeed.SIP)).df["close"].unstack(level=0)
     d = lire(TimeFrame.Day, now - timedelta(days=jours), now.replace(hour=0, minute=0, second=0, microsecond=0))
     d.index = pd.DatetimeIndex(d.index).tz_convert(bz.NY).normalize().tz_localize(None)
-    m = lire(TimeFrame.Minute, now - timedelta(hours=6), now - timedelta(minutes=16)).reindex(columns=titres)
     jour = pd.Timestamp(bz.datetime.now(bz.NY).date())
-    m = m[pd.DatetimeIndex(m.index).tz_convert(bz.NY).normalize().tz_localize(None) == jour]
+    try:
+        m = lire(TimeFrame.Minute, now - timedelta(hours=6), now - timedelta(minutes=16)).reindex(columns=titres)
+        m = m[pd.DatetimeIndex(m.index).tz_convert(bz.NY).normalize().tz_localize(None) == jour]
+    except KeyError:                            # aucun échange depuis 6 heures : week-end ou jour férié
+        m = pd.DataFrame(columns=titres)
     d = d[d.index < jour]
     if len(m) and m[["EWC", "IEF"]].notna().any().all():      # sinon la dernière clôture reste celle d'hier, et `poids_fonds` refuse de décider
         d.loc[jour] = m.ffill().iloc[-1]
