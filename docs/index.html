@@ -21,7 +21,8 @@
 /* Icône ajoutée avant le 31 déc. 2026 : iOS garde la barre d'état transparente et floute 40 points sous elle, quoi que fasse la page. Seule cette icône a une marge haute non nulle : on descend alors l'en-tête sous le flou. */
 --haut:calc(env(safe-area-inset-top,0px) + min(1px,env(safe-area-inset-top,0px))*36)}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}[hidden]{display:none!important}
-html{background:var(--bg);-webkit-text-size-adjust:100%}
+/* Même vieille icône : sur une page courte, iOS croit l'écran plus court de la hauteur de la barre d'état et remonte la barre du bas. La page doit faire au moins tout l'écran, et la barre se prolonge dessous au cas où. */
+html{background:var(--bg);-webkit-text-size-adjust:100%;min-height:calc(100% + env(safe-area-inset-top,0px))}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.42 -apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums;overflow-x:clip;padding:calc(var(--haut) + 44px) 0 calc(74px + var(--sb))}
 main,nav>div,.top>div{max-width:680px;margin:0 auto}main{padding:0 var(--pad)}
 h1{font-size:15px;font-weight:600;color:var(--mut);margin:8px 0 0}h2{font-size:17px;font-weight:650;letter-spacing:-.01em;margin:28px 0 6px}h3{font-size:15px;font-weight:650;margin:0}
@@ -46,7 +47,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th{font-size:12px;font-
 .chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:12px calc(-1*var(--pad)) 4px;padding:0 var(--pad)}.chips::-webkit-scrollbar{display:none}.chips button{flex:none;background:var(--soft);border-radius:20px;padding:0 14px;font-size:13px;font-weight:600;color:var(--mut);min-height:38px}.chips [aria-pressed=true]{background:var(--acc);color:#06211c}
 .day{font-size:13px;color:var(--mut);font-weight:600;margin:20px 0 0}.empty{color:var(--mut);padding:20px 0}
 .act{display:block;width:100%;background:var(--acc);color:#06211c;font-weight:650;border-radius:11px;min-height:50px;line-height:50px;text-align:center;text-decoration:none;margin:12px 0}.act.q{background:var(--soft);color:var(--ink)}.act.x{background:none;color:var(--dn);box-shadow:inset 0 0 0 1px var(--dn)}
-nav{position:fixed;inset:auto 0 0;background:var(--panel);border-top:1px solid var(--line);padding:2px 6px var(--sb);z-index:5}nav>div{display:grid;grid-template-columns:repeat(5,1fr)}nav a{display:grid;justify-items:center;gap:1px;padding:8px 0 6px;font-size:11px;font-weight:600;text-decoration:none;color:var(--mut);min-height:52px}nav a[aria-current=page]{color:var(--acc)}nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}nav em{font-style:normal;color:var(--dn)}
+nav{position:fixed;inset:auto 0 0;background:var(--panel);border-top:1px solid var(--line);padding:2px 6px var(--sb);z-index:5}nav::after{content:"";position:absolute;inset:100% 0 auto;height:120px;background:var(--panel)}nav>div{display:grid;grid-template-columns:repeat(5,1fr)}nav a{display:grid;justify-items:center;gap:1px;padding:8px 0 6px;font-size:11px;font-weight:600;text-decoration:none;color:var(--mut);min-height:52px}nav a[aria-current=page]{color:var(--acc)}nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}nav em{font-style:normal;color:var(--dn)}
 </style>
 </head>
 <body>
@@ -59,6 +60,6 @@ nav{position:fixed;inset:auto 0 0;background:var(--panel);border-top:1px solid v
 <a href="#ordres"><svg viewBox="0 0 24 24"><path d="M8 5v14M8 19l-3-3M8 19l3-3M16 19V5M16 5l-3 3M16 5l3 3"/></svg>Ordres</a>
 <a href="#alertes"><svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0112 0v5l1.500 2h-15zM10 20.500h4"/></svg><span>Alertes <em id="badge"></em></span></a>
 </div></nav>
-<script type="module" src="app.js?v=18"></script>
+<script type="module" src="app.js?v=19"></script>
 </body>
 </html>
