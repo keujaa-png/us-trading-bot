@@ -49,14 +49,12 @@ Allemagne (ETF longs : Sharpe 0,69, mais taux officiels à 10 ans : t = 0,0), Ja
 ## Combinaison
 Rééquilibrage 0,5 + Canada 60 % + Australie 60 % : +50,0 %/an, perte 13,1 %, Sharpe 2,02, 2007-10 18,7 %, rejouées 17,8 / 24,4, frais x3 +47,0 %. Gains des poches en futures divisés par deux : +40,8 %, perte 15,9 %.
 
-<<<<<<< HEAD
 # Viser 100 %/an (2 janvier, suite)
 `backtest_autres.py` (14 marchés, 2016-26) : zone de bruit et dernière demi-heure (Baltussen et al. 2021). À 2 pb, aucun marché ne passe (Sharpe > 0,4 sur les deux périodes) hors QQQ, déjà utilisé ; SMH le plus proche (0,11 puis 0,57). Dernière demi-heure négative après frais presque partout.
 `soirs.py` : achat du soir sur 44 ETF, 88 essais, 7 passent (DBB, GDX, SOYB, VIXM, WEAT x2, QQQ), aucun groupe cohérent, marchés peu liquides : compatible avec le hasard, non retenu.
 `cent.py` : version IBKR + 2 nouvelles, multipliée par k. x1 : +50 %, perte 13 % ; x1,5 : +79 %, 20 % ; x2 : +111 %, 26 % (2007-10 : 35 % ; rejouées 34 / 45 %). Gains futures divisés par deux, x2 : +86 %, 34 % (38 / 50 %).
-=======
+
 ## x2 à certains moments seulement (`moments.py`)
 
 21 règles écrites avant les résultats, connues la veille au soir, sur la version IBKR complète (x1 : +50,0 %/an, perte max 13,1 %, 2011-2026).
 À perte max égale, aucune ne bat un levier constant. La meilleure (x2 quand le robot est calme) : +76,9 %, perte 19,4 %, contre +77,6 % à levier constant x1,48. VIX sous 15 : +60,9 %, perte 32,3 %. VIX au-dessus de 25 : +61,1 %, perte 24,2 %. Rien de retenu.
->>>>>>> 4b9ca9d (Étude : x2 à certains moments, rien de retenu)
