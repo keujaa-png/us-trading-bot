@@ -35,3 +35,16 @@ Vendre 5 séances avant, acheter 5 après. Positif sur les trois périodes, mais
 
 ## Rejetés
 Gaz et pétrole (vendre le contrat proche, acheter le lointain) : beau sur les ETF depuis 2011, mais Sharpe 0,17 et -0,25 sur les vrais contrats 1994-2009, et jusqu'à 10 % de perte en une semaine. Saison des matières premières, or selon or et Trésor, or en tendance, devises (tendance et portage), réaction à la Fed, obligations après un mois positif, VIXM sur RSI, expiration du pétrole, Nasdaq contre petites valeurs, émergents et monde contre US, sortie du levier après une clôture très haute (-4 points).
+
+# Recherche académique pour la version IBKR (2 janvier, suite)
+
+Scripts `science.py` à `science4.py`, `marge_tmf.py`. Référence IBKR codée (Nasdaq en futures + Trésor 2 ans 3x + fin de mois 30 %) : +39,3 %, perte 13,1 %, 2007-10 18,0 %.
+Correction Alpaca : TMF est bloqué à 100 %, pas 75 %. Robot Alpaca avec le Trésor fin de mois : +31,3 % (2011-26), +31,5 % (2012-26), perte 13,3 %.
+
+## Retenus
+- Rééquilibrage des fonds 60/40 (Harvey, Mazzoleni, Melone, NBER 33554, 1997-mars 2023) : S&P contre Trésor 10 ans, moyenne du signal seuil et du signal calendrier. Sharpe 1,09 (2002-10), 1,32 (2011-18), 1,13 (2019-mars 2023), mais 0,15 d'avril 2023 à fin 2026, hors échantillon et après publication. Tout le gain disparaît avec un jour de retard.
+- Fin de mois au Canada (10 ans, CGB) et en Australie (10 ans, XT) : taux officiels, t = 3,8 (2001-26) et 3,2 (2013-26). Canada corrélé à 0,77 avec la règle US.
+## Écartés
+Allemagne (ETF longs : Sharpe 0,69, mais taux officiels à 10 ans : t = 0,0), Japon (0,5), Royaume-Uni (1,8). Veille et jour de Fed, veille de jour férié, retour à la moyenne entre indices US.
+## Combinaison
+Rééquilibrage 0,5 + Canada 60 % + Australie 60 % : +50,0 %/an, perte 13,1 %, Sharpe 2,02, 2007-10 18,7 %, rejouées 17,8 / 24,4, frais x3 +47,0 %. Gains des poches en futures divisés par deux : +40,8 %, perte 15,9 %.

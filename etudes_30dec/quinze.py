@@ -1,8 +1,10 @@
 import sys,io as _io
 _o=sys.stdout; sys.stdout=_io.StringIO()
-from egal2 import *
+from futures7 import *
 sys.stdout=_o
-a='2012-01-01'; X={'Robot en ligne':ref[a:],'Robot IBKR (futures)':f_[a:],'S&P 500':R.SPY.reindex(i)[a:]}
-for n,x in X.items(): q=m(x); e_=(1+x).cumprod(); mo=(1+x).groupby(x.index.to_period('M')).prod()-1; print(n,x.index[0].date(),x.index[-1].date(),f"{q[0]:+.1%}/an x{e_.iloc[-1]:.1f} 100k -> {1e5*e_.iloc[-1]:,.0f} perte {q[2]:.1%} S {q[1]:.2f} mois perdants {(mo<0).mean():.0%} pire mois {mo.min():+.1%}")
-T=pd.DataFrame({n:Yr(x) for n,x in X.items()}); print(T.map(lambda v:f"{v*100:+.1f}").to_string()); print('années devant',int((T.iloc[:,0]>T['S&P 500']).sum()),'futures',int((T.iloc[:,1]>T['S&P 500']).sum()),'/',len(T))
-E_=pd.DataFrame({n:(1+x).cumprod() for n,x in X.items()}); y=E_.groupby(E_.index.to_period('Q')).last(); print([f"{p.year}-T{p.quarter}" for p in y.index]); [print(n,[round(100*v) for v in y[n]]) for n in y]
+d=yf.download(['TMF','TMV'],start='2007-01-01',auto_adjust=True,progress=False)['Close'].reindex(I).pct_change(fill_method=None); tl=R.TLT; H_=d.TMF.fillna(3*tl-2*cash-.01/252)
+wl=(jours(I,5,0).shift(-1).fillna(0)>0)*.5/3; g=(wl.shift(1).fillna(0)*(H_-cash)-wl.diff().abs().fillna(0)*5e-4).fillna(0); mg=wl*.75
+AL=J2(b=(bon[0]+g.reindex(bon[0].index).fillna(0),bon[1]+mg.reindex(bon[1].index).fillna(0))); g2=roc((189,252)).fillna(0); IB=add(g2+fm('TLT',.3),(bon[0],bon[1]*0)); SP=R.SPY.reindex(REF.index).fillna(0)
+pd.to_pickle(dict(REF=REF,AL=AL,IB=IB,SP=SP,g2=g2,fm30=fm('TLT',.3),tmf=g,mg=mg),'/tmp/etudes2/versions.pkl')
+T=pd.DataFrame({'actuel':REF,'alpaca':AL,'ibkr':IB,'sp':SP})['2012':]; an=(1+T).groupby(T.index.year).prod()-1; print((100*an).round(1).to_string()); 
+for k in T: e=(1+T[k]).cumprod(); n=len(T)/252; print(k,f"{m(T[k])[0]:+.1%}/an perte {(e/e.cummax()-1).min():.1%} 100k -> {e.iloc[-1]/10:.2f} M$ total {e.iloc[-1]-1:+.0%} années négatives {(an[k]<0).sum()} Sharpe {m(T[k])[1]:.2f}")
