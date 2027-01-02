@@ -11,8 +11,8 @@ for x in ib.accountValues():
     if x.tag in ("CashBalance", "TotalCashBalance", "TotalCashValue", "AvailableFunds", "SMA", "DayTradesRemaining", "ExchangeRate", "AccountType", "NetLiquidation"):
         print(x.tag, x.currency or "-", x.value)
 ib.reqMarketDataType(3)
-for n, b, d in (("XT", "SNFE", "AUD"), ("CGB", "CDE", "CAD"), ("SXM", "CDE", "CAD"), ("MNQ", "CME", "USD")):
-    k = ib.reqContractDetails(Future(n, "202703", b, currency=d))[0]
+for n, b, d, t in (("XT", "SNFE", "AUD", ""), ("CGB", "CDE", "CAD", ""), ("TSE60", "CDE", "CAD", "SXM"), ("MNQ", "CME", "USD", "")):
+    k = ib.reqContractDetails(Future(n, "202703", b, currency=d, tradingClass=t))[0]
     print(n, "|", k.longName, "| multiplicateur", k.contract.multiplier, "| pas", k.minTick, "| clôture", ib.reqTickers(k.contract)[0].close)
 ib.disconnect()
 P

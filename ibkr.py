@@ -41,6 +41,7 @@ ORDRE_MAX = 1.05            # aucun achat ne dépasse 105 % du capital, quoi que
 FUTURES = {"MNQ": ("CME", 2, "QQQ", 41.5, 2.1, 7), "ZT": ("CBOT", 2000, "SHY", 1.256, 3.4, 7), "UB": ("CBOT", 1000, "TLT", 1.344, 0.7, 12), "MWN": ("CBOT", 100, "TLT", 1.344, 0.7, 12),
            "MES": ("CME", 5, "SPY", 10.11, 1.7, 7), "SXM": ("CDE", 50, "EWC", 36.55, 1.7, 7), "ZN": ("CBOT", 1000, "IEF", 1.17, 2.1, 7), "CGB": ("CDE", 1000, "IEF", 1.288, 0.9, 12), "XT": ("SNFE", 1000, "IEF", 1.062, 0.7, 8)}
 DEVISES = {"CGB": ("CAD", "FXC", 0.010234), "SXM": ("CAD", "FXC", 0.010234), "XT": ("AUD", "FXA", 0.010089)}      # devise, ETF qui la suit, valeur d'une unité de la devise pour 1 $ d'ETF
+CHEZ_IBKR = {"SXM": ("TSE60", "SXM")}        # IBKR range le contrat de Toronto (50 $) sous le nom de l'indice, comme le grand contrat SXF (200 $) : (symbole, classe)
 TROISIEME_VENDREDI = ("MNQ", "MES", "SXM")
 LEVIER_MAX = 1.5
 
@@ -69,6 +70,14 @@ class Refus(RuntimeError):
 
 class TropPetit(APIError):
     """Moins d'une action entière : IBKR ne vend pas de fractions par ce canal."""
+
+
+def nom_futur(c) -> str | None:
+    """Notre nom pour un contrat à terme d'IBKR, ou None s'il n'est pas à nous."""
+    for nom, (symbole, classe) in CHEZ_IBKR.items():
+        if c.symbol == symbole:
+            return nom if c.tradingClass == classe or not c.tradingClass and nombre(c.multiplier) == FUTURES[nom][1] else None
+    return c.symbol if c.symbol in FUTURES and c.symbol not in CHEZ_IBKR else None
 
 
 def racine(titre: str) -> tuple:
@@ -252,9 +261,10 @@ class Compte:
             q, c = nombre(p.position), p.contract
             if not q:
                 continue
-            if c.secType == "FUT" and c.symbol in FUTURES:
-                titre = c.symbol + ("+" if q > 0 else "-")
-                px = self.montant(c.symbol, cours.get(c.conId) or self._cours(c.symbol, c))
+            nom = nom_futur(c) if c.secType == "FUT" else None
+            if nom:
+                titre = nom + ("+" if q > 0 else "-")
+                px = self.montant(nom, cours.get(c.conId) or self._cours(nom, c))
                 a = futures.setdefault(titre, [0.0, 0.0, []]); a[0] += abs(q); a[1] += abs(q) * px; a[2].append(c.conId)
                 continue
             action = c.secType == "STK" and c.currency == "USD"
@@ -270,7 +280,7 @@ class Compte:
         """[(contrat, quantité)] détenus sous ce titre, le plus gros d'abord ; plusieurs seulement pendant un changement d'échéance."""
         nom, cote = racine(titre)
         return sorted(((p.contract, abs(nombre(p.position))) for p in self._pret().positions(self.compte)
-                       if p.contract.secType == "FUT" and p.contract.symbol == nom and nombre(p.position) * cote > 0), key=lambda x: -x[1])
+                       if p.contract.secType == "FUT" and nom_futur(p.contract) == nom and nombre(p.position) * cote > 0), key=lambda x: -x[1])
 
     def a_rouler(self, titre: str) -> bool:
         """Le contrat détenu n'est plus celui de l'échéance à traiter."""
@@ -330,7 +340,8 @@ class Compte:
         nom, _ = racine(titre)
         cle = (nom, echeance(nom, datetime.now(NY).date())) if nom else titre
         if cle not in self.contrats:
-            c = Future(nom, cle[1], FUTURES[nom][0], currency=DEVISES.get(nom, ("USD",))[0]) if nom else Stock(titre, "SMART", "USD")
+            symbole, classe = CHEZ_IBKR.get(nom, (nom, ""))
+            c = Future(symbole, cle[1], FUTURES[nom][0], currency=DEVISES.get(nom, ("USD",))[0], tradingClass=classe) if nom else Stock(titre, "SMART", "USD")
             ok = self._pret().qualifyContracts(c)
             if not ok or ok[0] is None or not ok[0].conId:
                 raise APIError(f"{titre} introuvable chez IBKR.")
@@ -422,7 +433,7 @@ class Compte:
         if t.contract.secType != "FUT":
             return t.contract.symbol, sens
         o = self.journal.lire(t.order.orderRef) if t.order.orderRef else []
-        return (o[0].symbol, 1 if o[0].side == OrderSide.BUY else -1) if o else (t.contract.symbol, sens)
+        return (o[0].symbol, 1 if o[0].side == OrderSide.BUY else -1) if o else (nom_futur(t.contract) or t.contract.symbol, sens)
 
     def _suivre(self, t):
         s = t.orderStatus

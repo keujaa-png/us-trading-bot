@@ -82,6 +82,7 @@ Avec IBKR, la zone et l'achat du soir passent par des contrats à terme sur le N
 Il devance aussi le rééquilibrage des fonds 60/40 (Harvey, Mazzoleni et Melone, NBER 33554) : S&P 500 (MES) contre Trésor 10 ans (ZN), à demi-taille, recalculé chaque soir avant la clôture.
 Même calcul au Canada depuis le 2 janv. 2027 (choix de Jack) : S&P/TSX 60 (SXM) contre le même Trésor 10 ans. Signal tiré de New York (EWC, FXC, IEF), sans abonnement aux prix de Toronto.
 Simulation 2011-2026 : +54 %/an, perte max 12,3 % (+50 % et 13,1 % sans le Canada, +39 % sans les fonds de pension ni l'étranger). Le signal des fonds rapporte peu depuis 2023 : compter plutôt 30 à 40 %/an. `IBKR_FUTURES=non` revient aux ETF. Jamais essayé sur un vrai compte IBKR : paper d'abord.
+Mise à jour du serveur : `bash maj.sh` dans `ibkr-serveur`.
 Tests hors ligne : `test_ibkr.py` (ETF), `test_futures.py` (contrats à terme).
 ## Les stratégies marchent-elles encore ?
 

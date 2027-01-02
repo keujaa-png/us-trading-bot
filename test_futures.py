@@ -39,41 +39,41 @@ class FauxIB(ti.FauxIB):
     def niveau(self, nom): return self.px("QQQ") * 41.5 if nom == "MNQ" else NIV[nom]
     def capital(self): return super().capital() + sum(q * (val(n, self.niveau(n)) - val(n, p)) for (n, _), (q, p) in self.fut.items())
     def marge(self): return super().marge() + sum(abs(q) * val(n, self.niveau(n)) * MARGE[n] for (n, _), (q, _) in self.fut.items())
-    def contrat_f(self, nom, mois, bourse=""): return Contract(secType="FUT", conId=int(mois) * 10 + sorted(POINTS).index(nom), symbol=nom, lastTradeDateOrContractMonth=mois + "19", multiplier=str(POINTS[nom]), exchange=bourse, currency=ibkr.DEVISES.get(nom, ("USD",))[0])
+    def contrat_f(self, nom, mois, bourse=""): return Contract(secType="FUT", conId=int(mois) * 10 + sorted(POINTS).index(nom), symbol="TSE60" if nom == "SXM" else nom, tradingClass=nom, lastTradeDateOrContractMonth=mois + "19", multiplier=str(POINTS[nom]), exchange=bourse, currency=ibkr.DEVISES.get(nom, ("USD",))[0])
     def positions(self, account=""): return super().positions(account) + [Position(account, self.contrat_f(n, m), q, p * POINTS[n]) for (n, m), (q, p) in self.fut.items()]
     def portfolio(self, account=""): return super().portfolio(account) + [PortfolioItem(self.contrat_f(n, m), q, self.niveau(n), q * self.niveau(n) * POINTS[n], p * POINTS[n], 0, 0, account) for (n, m), (q, p) in self.fut.items()]
     def qualifyContracts(self, *contracts):
         c = contracts[0]
         if c.secType != "FUT": return super().qualifyContracts(*contracts)
-        assert c.exchange == ibkr.FUTURES[c.symbol][0] and c.currency == ibkr.DEVISES.get(c.symbol, ("USD",))[0] and len(c.lastTradeDateOrContractMonth) == 6; return [self.contrat_f(c.symbol, c.lastTradeDateOrContractMonth, c.exchange)]
+        assert (c.symbol, c.tradingClass) in (("TSE60", "SXM"), (c.symbol, "")) and c.symbol != "SXM", "nom inconnu d'IBKR"; n = ibkr.nom_futur(c); assert c.exchange == ibkr.FUTURES[n][0] and c.currency == ibkr.DEVISES.get(n, ("USD",))[0] and len(c.lastTradeDateOrContractMonth) == 6; return [self.contrat_f(n, c.lastTradeDateOrContractMonth, c.exchange)]
     def reqMarketDataType(self, marketDataType): assert marketDataType == 3
     def reqTickers(self, *contracts, regulatorySnapshot=False):
         self.lectures += 1
         if self.cours_ko: raise TimeoutError
-        n = self.niveau(contracts[0].symbol); return [types.SimpleNamespace(marketPrice=lambda: n, close=n)]
+        n = self.niveau(ibkr.nom_futur(contracts[0])); return [types.SimpleNamespace(marketPrice=lambda: n, close=n)]
 
     def whatIfOrder(self, contract, order):
         if contract.secType != "FUT": return super().whatIfOrder(contract, order)
-        assert order.outsideRth and contract.exchange; n = contract.symbol
+        assert order.outsideRth and contract.exchange; n = ibkr.nom_futur(contract)
         if n in self.interdits: return OrderState(whatIfErrorCode=201, whatIfErrorString=self.interdits[n])
         k = ti.HKD if self.devise == "HKD" else 1; m = float(order.totalQuantity) * val(n, self.niveau(n)) * MARGE[n] * k
         return OrderState(initMarginChange=f"{m:.2f}", maintMarginChange=f"{m:.2f}", initMarginAfter=f"{self.marge() * k + m:.2f}", equityWithLoanAfter=f"{self.capital() * k:.2f}")
 
     def placeOrder(self, contract, order):
         if contract.secType != "FUT": return super().placeOrder(contract, order)
-        assert self.lie and order.orderRef and order.orderType == "MKT" and order.outsideRth and contract.exchange == ibkr.FUTURES[contract.symbol][0]
+        assert self.lie and order.orderRef and order.orderType == "MKT" and order.outsideRth and contract.exchange == ibkr.FUTURES[ibkr.nom_futur(contract)][0]
         self.n += 1; order.orderId = self.n; t = Trade(contract, order, Etat(orderId=self.n, status="PendingSubmit", filled=0, remaining=order.totalQuantity)); self._trades.append(t); self.envoyes.append(t)
-        if self.marche.get_clock().is_open and contract.symbol in self.fermes:
+        if self.marche.get_clock().is_open and ibkr.nom_futur(contract) in self.fermes:
             t.orderStatus.status = "PreSubmitted"
         elif self.marche.get_clock().is_open:
-            assert order.tif == "DAY" and not order.goodAfterTime; self.executer(t, self.niveau(contract.symbol), H.t)
+            assert order.tif == "DAY" and not order.goodAfterTime; self.executer(t, self.niveau(ibkr.nom_futur(contract)), H.t)
         else:       # la nuit, les futures cotent : sans heure de départ, l'ordre partirait tout de suite
             assert order.tif == "GTC" and order.goodAfterTime.endswith(" 09:30:00 US/Eastern"), "partirait la nuit"; t.orderStatus.status = "PreSubmitted"; self.file.append(t)
         return t
 
     def executer(self, t, px, quand):
         if t.contract.secType != "FUT": return super().executer(t, px, quand)
-        n, m, q, o = t.contract.symbol, t.contract.lastTradeDateOrContractMonth[:6], int(t.order.totalQuantity) * (1 if t.order.action == "BUY" else -1), t.order
+        n, m, q, o = ibkr.nom_futur(t.contract), t.contract.lastTradeDateOrContractMonth[:6], int(t.order.totalQuantity) * (1 if t.order.action == "BUY" else -1), t.order
         a, p = self.fut.pop((n, m), [0, 0.0]); assert a * q >= 0 or abs(q) <= abs(a), "retourne la position"
         if a * q < 0: self.dollars += -q * (val(n, px) - val(n, p)); b = [a + q, p]
         else: b = [a + q, (a * p + q * px) / (a + q)]
@@ -135,6 +135,7 @@ if __name__ == "__main__":
         for n in ibkr.FUTURES:
             e = ibkr.echeance(n, j); a, m = int(e[:4]), int(e[4:]); f = date(a, m, 15) if n == "XT" else date(a, m, 1) if n not in ("MNQ", "MES", "SXM") else date(a, m, 1) + timedelta(days=(4 - date(a, m, 1).weekday()) % 7 + 14); assert m % 3 == 0 and ibkr.FUTURES[n][5] < (f - j).days <= 110, (n, j, e)
     assert ibkr.echeance("MNQ", date(2027, 3, 11)) == "202703" and ibkr.echeance("MNQ", date(2027, 3, 12)) == "202706" and ibkr.echeance("ZT", date(2027, 2, 22)) == "202706"; print("ok échéances sur 900 jours")
+    K = lambda s_, cl, x: ibkr.nom_futur(Contract(secType="FUT", symbol=s_, tradingClass=cl, multiplier=x)); assert [K("TSE60", "SXM", "50"), K("TSE60", "", "50"), K("TSE60", "SXF", "200"), K("TSE60", "", "200"), K("SXM", "", "50"), K("CGB", "CGB", "1000"), K("ES", "ES", "50")] == ["SXM", "SXM", None, None, None, "CGB", None]; print("ok petit contrat de Toronto reconnu sous le nom d'IBKR (TSE60), le grand ignoré")
 
     # un contrat acheté, un contrat vendu : sens, montant, marge, clôture limitée à ce qui est détenu
     c, ib = installer(d); H.t = midi; v = ib.niveau("MNQ") * 2; assert abs(c.valeur("MNQ+") / v - 1) < 1e-6 and ib.lectures == 1 and c.valeur("MNQ-") and ib.lectures == 1
