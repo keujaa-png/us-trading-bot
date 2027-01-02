@@ -24,7 +24,7 @@ sudo bash robots/ibkr-serveur/installer.sh
 
 Le script demande les identifiants paper (ils restent sur le serveur), vérifie le compte et chaque titre, puis démarre les robots.
 
-Mot de passe refusé : `sudo bash robots/ibkr-serveur/identifiants.sh`. Colle-le plutôt que de le taper : la console du serveur déforme certains caractères.
+Mot de passe IBKR refusé : `sudo bash robots/ibkr-serveur/identifiants.sh`. Clés Alpaca refusées : `sudo bash robots/ibkr-serveur/cles.sh`. Colle-le plutôt que de le taper : la console du serveur déforme certains caractères.
 
 ## Voir ce compte dans l'app iPhone
 

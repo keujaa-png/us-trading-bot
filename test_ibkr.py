@@ -182,7 +182,9 @@ if __name__ == "__main__":
     dits = []; vrai = ibkr.log.log; ibkr.log.log = lambda n, x: dits.append((n, x))
     for cas, bloquants, mots in ((lambda i: None, 0, ()), (lambda i: setattr(i, "dollars", 9000.0), 0, ("Sous 25 000 $",)), (lambda i: i.interdits.update(TQQQ="No trading permission", VIXY="No trading permission"), 2, ("TQQQ : No trading", "VIXY : No trading"))):
         c, ib = installer(d); H.t = midi; cas(ib); dits.clear(); assert ibkr.verifier() == bloquants and all(any(m in x for _, x in dits) for m in mots) and not ib.envoyes and len(dits) == 5 + len({*bs.HOLDABLE, "TQQQ", "SQQQ", "VIXY"})
-    MARGES["TQQQ"] = 1.0; c, ib = installer(d); H.t = midi; assert ibkr.verifier() == 1; MARGES["TQQQ"] = .75; ibkr.log.log = vrai; print("ok vérification avant démarrage")
+    MARGES["TQQQ"] = 1.0; c, ib = installer(d); H.t = midi; assert ibkr.verifier() == 1; MARGES["TQQQ"] = .75; ibkr.log.log = vrai; ibkr.log.log = lambda n, x: dits.append((n, x)); c, ib = installer(d); H.t = midi; dits.clear(); garde = ibkr.Compte._prix
+    def refuse_cles(self, t): raise RuntimeError("<html><title>401 Authorization Required</title></html>")
+    ibkr.Compte._prix = refuse_cles; assert ibkr.verifier() == 1 and "cles.sh" in dits[-1][1] and len(dits) == 6; ibkr.Compte._prix = garde; ibkr.log.log = vrai; print("ok vérification avant démarrage")
 
     # ordres : doublon, montant, vente limitée à la position, trop petit, trop gros, marge, interdit
     c, ib = installer(d); H.t = midi; o = ordre(c, "SSO", 100, "a"); p = FIXES["SSO"]; assert o.status == OrderStatus.FILLED and float(o.filled_avg_price) == p and float(o.filled_qty) == 100 and ib.pos == {"SSO": 100}

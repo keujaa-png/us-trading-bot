@@ -508,6 +508,13 @@ def verifier() -> int:
     convertis = investi > 0 or a.dollars >= 0.9 * capital
     dire(convertis, f"Dollars disponibles : {a.dollars:,.0f} $" + ("" if convertis else ". Convertis l'argent du compte en dollars, sinon IBKR t'en prêtera, avec des intérêts"), bloque=False)
     dire(a.allers_retours == "-1", "Allers-retours dans la journée : " + ("non limités" if a.allers_retours == "-1" else f"{a.allers_retours} restants (il en faut un par jour à la zone de bruit)" if a.allers_retours != "?" else "non précisé par IBKR"), bloque=False)
+    try:
+        c._prix("SPY")
+    except Exception as e:
+        if re.search(r"401|403|[Uu]nauthorized|[Ff]orbidden", str(e)):
+            dire(False, "Alpaca refuse les clés qui servent à lire les prix. Lance : bash cles.sh")
+            return pb
+        raise
     for t in sorted({*bs.HOLDABLE, bz.HAUSSE, bz.BAISSE, bp.SYMBOLE, *(bot_taux.TITRES if bz.FUTURES else ())}):
         try:
             x = c.get_asset(t)
