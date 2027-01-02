@@ -72,6 +72,14 @@ C'est une assurance : elle amortit les krachs rapides (2020, 2025), pas les bais
 Si le VIX ou le S&P 500 est illisible ce jour-là, la position ne change pas. Pour la couper : `PROTECTION_ACTIVE = False` dans `lanceur.py`.
 Tests hors ligne : `test_protection.py`. Elle refuse aussi de tourner si `PAPER_TRADING=false`.
 
+## Robot : Trésor fin de mois (paper, actif depuis le 2 janv. 2027)
+
+`bot_tresor.py` : achat de TMF (obligations du Trésor à 20 ans et plus, x3) à la clôture quand il reste 5 séances dans le mois, vente à la dernière clôture.
+Un sixième du compte (`EXPO` = 0,5x d'exposition). Aucun signal de marché, seul le calendrier compte. Un achat ou une vente manqués sont rattrapés à la clôture suivante.
+Simulation 2011-2026, robot complet : de +29,7 à +31,8 %/an, perte max de 14,0 à 13,4 %. Il aurait coûté 3,5 points en 2026, et l'effet n'existait pas avant 1990
+(détails : branche `etude-20`, `etudes_30dec/RESULTATS_2janv.md`). Pour le couper : `TRESOR_ACTIF = False` dans `lanceur.py`.
+Tests hors ligne : `test_tresor.py`. Il refuse aussi de tourner si `PAPER_TRADING=false`.
+
 ## App de suivi pour iPhone
 
 `docs/` contient une app web (compte, courbe, régime, stratégies, ordres, alertes). Lecture seule : aucune clé dedans, elle ne peut passer aucun ordre.

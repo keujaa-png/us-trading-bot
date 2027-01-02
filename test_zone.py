@@ -164,6 +164,7 @@ def test_equivalence(d, nom):
 
 
 if __name__ == "__main__":
+    lanceur.TRESOR_ACTIF = False      # testé à part : test_tresor.py
     import logging
     logging.disable(logging.CRITICAL)
     assert lanceur.ZONE_ACTIVE is True and (bz.HAUSSE, bz.BAISSE, bz.EXPO_ZONE, bz.EXPO_MAX) == ("TQQQ", "SQQQ", 2.0, 2.0), "réglage choisi par Jack le 30 déc. 2026"

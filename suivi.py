@@ -26,13 +26,14 @@ import base_strategy as bs
 import bot_base
 import bot_protection as bp
 import bot_soir
+import bot_tresor as bt
 import bot_zone as bz
 import regime
 
 log = logging.getLogger("Suivi")
 PAPER = "https://paper-api.alpaca.markets/v2"
 DEPOT = os.getenv("GITHUB_REPOSITORY", "keujaa-png/us-trading-bot")
-NOMS = ("base", "zone", "soir", "protection")
+NOMS = ("base", "zone", "soir", "protection", "tresor")
 RETENUE = 0.30          # impôt américain prélevé à la source sur les dividendes d'un résident de Hong Kong (pas de convention fiscale)
 EXONERES = {"BIL", "IEF"}       # intérêts de bons du Trésor (« qualified interest income », ~100 % selon State Street et iShares) : pas de retenue
 
@@ -64,6 +65,8 @@ def strategie(o) -> str:
     c = o.client_order_id or ""
     if o.symbol == bp.SYMBOLE or c.startswith("prot-"):
         return "protection"
+    if o.symbol == bt.SYMBOLE or c.startswith("tres-"):
+        return "tresor"
     if c.startswith("soir-"):
         return "soir"
     if c.startswith("zone-"):
@@ -72,9 +75,9 @@ def strategie(o) -> str:
 
 
 def resultats(ordres, positions) -> dict:
-    """Trades fermés de zone, soir et protection. Une position appartient à la stratégie qui l'a ouverte, même si une autre la solde."""
+    """Trades fermés de zone, soir, protection et Trésor. Une position appartient à la stratégie qui l'a ouverte, même si une autre la solde."""
     out = {n: {"trades": [], "ouvert": 0.0} for n in NOMS[1:]}
-    for sym, defaut in (*((t, None) for t in bz.TITRES), (bp.SYMBOLE, "protection")):
+    for sym, defaut in (*((t, None) for t in bz.TITRES), (bp.SYMBOLE, "protection"), (bt.SYMBOLE, "tresor")):
         qte, flux, mise, qui, debut = 0.0, 0.0, 0.0, None, None
         for o in sorted((o for o in ordres if o.symbol == sym and float(o.filled_qty or 0) > 0), key=lambda o: o.filled_at or o.submitted_at):
             q = float(o.filled_qty) * (1 if o.side == OrderSide.BUY else -1)
@@ -196,7 +199,7 @@ def etat(prochain=None) -> dict:
     clotures = essayer("Clôtures", lambda: bot_base.fetch_closes(dc), None)
     part = essayer("Protection", lambda: bp.part_selon(clotures["SPY"]) if vix and vix[0] > vix[1] else 0.0, None)
     dm = essayer("Tendance", lambda: tendance(clotures), {})
-    beta = {"SSO": 2, "QLD": 2, "BIL": 0, "IEF": 0, "GLD": 0, bp.SYMBOLE: 0, bz.HAUSSE: 3, bz.BAISSE: -3}
+    beta = {"SSO": 2, "QLD": 2, "BIL": 0, "IEF": 0, "GLD": 0, bp.SYMBOLE: 0, bt.SYMBOLE: 0, bz.HAUSSE: 3, bz.BAISSE: -3}
     return {
         "v": 1, "maj": datetime.now(timezone.utc).isoformat(timespec="seconds"), "ouvert": bool(tc.get_clock().is_open), "debut": debut,
         "compte": {"capital": round(capital + touche, 2), "alpaca": round(capital, 2), "veille": float(compte.last_equity) + avant, "especes": float(compte.cash), "pouvoir": float(compte.buying_power),
@@ -204,12 +207,12 @@ def etat(prochain=None) -> dict:
         "dividendes": div, "jours": jours, "intra": [(t, round(e + touche, 2)) for t, e in intra], "spy": spy, "mois": mois(jours, spy),
         "positions": [{"s": p.symbol, "q": float(p.qty), "val": round(float(p.market_value), 2), "part": round(float(p.market_value) / capital, 4), "prix": float(p.current_price),
                        "entree": float(p.avg_entry_price), "gain": round(float(p.unrealized_pl), 2), "gpct": round(float(p.unrealized_plpc), 4),
-                       "jour": round(float(p.unrealized_intraday_pl or 0), 2), "qui": "protection" if p.symbol == bp.SYMBOLE else "base" if p.symbol in bs.HOLDABLE else "qqq"} for p in positions],
+                       "jour": round(float(p.unrealized_intraday_pl or 0), 2), "qui": "protection" if p.symbol == bp.SYMBOLE else "tresor" if p.symbol == bt.SYMBOLE else "base" if p.symbol in bs.HOLDABLE else "qqq"} for p in positions],
         "ordres": [{"t": (o.filled_at or o.submitted_at).isoformat(), "s": o.symbol, "qui": strategie(o), "sens": 1 if o.side == OrderSide.BUY else -1, "q": float(o.filled_qty or o.qty or 0),
                     "prix": float(o.filled_avg_price) if o.filled_avg_price else None, "etat": o.status.value} for o in ordres[-150:]][::-1],
         "resultats": res,
         "signaux": {"zone": essayer("Dernier contrôle", lambda: dernier_controle(maintenant), None), "soir": {"place": round(bot_soir.place(q.close, q.high, q.low), 3), "seuil": bot_soir.SEUIL, "prix": q.close, "haut": q.high, "bas": q.low},
-                    "vix": {"vix": vix[0], "vix3m": vix[1], "part": part} if vix else None, "base": {**dm, "fin_mois": str(fin_mois) if fin_mois else None}},
+                    "vix": {"vix": vix[0], "vix3m": vix[1], "part": part} if vix else None, "tresor": essayer("Trésor", lambda: dict(zip(("achat", "vente"), (str(x) if x else None for x in bt.dates(maintenant.date(), bt.calendrier(tc, maintenant.date()))))), None), "base": {**dm, "fin_mois": str(fin_mois) if fin_mois else None}},
         "regime": {"bourse": essayer("Régime Bourse", lambda: regime.bourse(clotures, vix), None), "expo": round(sum(float(p.market_value) * beta.get(p.symbol, 1) for p in positions) / capital, 3)},
         "prochain": prochain,
     }

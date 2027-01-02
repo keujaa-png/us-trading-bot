@@ -3,7 +3,8 @@
 Depuis le 30 déc. 2026, la zone de bruit (bot_zone.py) tourne par-dessus Dual Momentum + tendance (bot_base.py).
 L'achat du soir (bot_soir.py) prend le relais entre la clôture et l'ouverture suivante.
 La protection krach (bot_protection.py) achète VIXY quand le VIX dépasse le VIX3M et que le S&P 500 est sous sa moyenne 50 jours (davantage s'il est en baisse de fond).
-ZONE_ACTIVE, SOIR_ACTIF ou PROTECTION_ACTIVE = False coupe l'un d'eux sans toucher au reste.
+Le Trésor de fin de mois (bot_tresor.py) détient TMF pendant les 5 dernières séances de chaque mois.
+ZONE_ACTIVE, SOIR_ACTIF, PROTECTION_ACTIVE ou TRESOR_ACTIF = False coupe l'un d'eux sans toucher au reste.
 
 GitHub déclenche ses tâches planifiées avec plusieurs heures de retard, parfois pas du tout. Ce script ne compte donc pas dessus :
 il attend lui-même la prochaine séance, et chaque exécution lance la suivante, jour et nuit. La planification ne sert qu'à relancer
@@ -15,6 +16,7 @@ la chaîne si elle casse. Rendez-vous d'une séance (heure de New York) :
     15h58                   : la zone de bruit solde sa position (dès 15h49 le dernier jour de la semaine ou du mois,
                               pour laisser tout le pouvoir d'achat au rééquilibrage de Dual Momentum)
     15h58 et 30 s           : protection krach, si l'alerte a changé
+    15h58 et 45 s           : Trésor de fin de mois, achat ou vente selon le calendrier
     15h59                   : achat du soir (TQQQ) si QQQ finit près de son plus bas
 Il s'arrête au bout de --max minutes et écrit suite=oui (séance à continuer ou à attendre) ou suite=demain (séance finie).
 Toute erreur, tout rendez-vous manqué et toute position anormale en fin de séance va dans alertes.md, que robots.yml publie en « issue ».
@@ -34,6 +36,7 @@ from alpaca.trading.requests import GetCalendarRequest, GetOrdersRequest
 import base_strategy as bs
 import bot_protection
 import bot_soir
+import bot_tresor
 import bot_zone as bz
 import notif
 import suivi
@@ -42,6 +45,7 @@ log = logging.getLogger("Lanceur")
 ZONE_ACTIVE = True                     # False pour couper la zone de bruit (TQQQ/SQQQ)
 SOIR_ACTIF = True                      # False pour couper l'achat du soir (TQQQ)
 PROTECTION_ACTIVE = True               # False pour couper la protection krach (VIXY)
+TRESOR_ACTIF = True                    # False pour couper le Trésor de fin de mois (TMF)
 TOLERANCE = timedelta(minutes=8)       # au-delà, un rendez-vous manqué est abandonné
 MARGE = timedelta(minutes=22)          # pas de relais si un rendez-vous approche : GitHub met parfois plusieurs minutes à démarrer
 
@@ -127,7 +131,7 @@ def base(prevu=None):
         log.error("Dual Momentum : " + (" / ".join(pb) or f"arrêt avec le code {p.returncode}"))
 
 
-def controle_final():
+def controle_final(jour=None):
     """Après la clôture : le compte ressemble-t-il à ce que les stratégies prévoient ?"""
     tc, _ = bz.clients()
     capital = float(tc.get_account().equity)
@@ -143,7 +147,9 @@ def controle_final():
             log.error(f"{t} gardé cette nuit ({q:.0%} du compte) sans revente déposée pour l'ouverture.")
     if part.get(bot_protection.SYMBOLE, 0.0) > 0.30:
         log.error(f"{bot_protection.SYMBOLE} pèse {part[bot_protection.SYMBOLE]:.0%} du compte au lieu de {bot_protection.PART:.0%} ou {bot_protection.PART_FORTE:.0%}.")
-    inconnus = sorted(set(part) - set(bs.HOLDABLE) - {*bz.TITRES, bot_protection.SYMBOLE})
+    if TRESOR_ACTIF and (pb := bot_tresor.anomalie(tc, jour or datetime.now(bz.NY).date(), part.get(bot_tresor.SYMBOLE, 0.0))):
+        log.error(pb)
+    inconnus = sorted(set(part) - set(bs.HOLDABLE) - {*bz.TITRES, bot_protection.SYMBOLE, bot_tresor.SYMBOLE})
     if inconnus:
         log.error(f"Positions qui n'appartiennent à aucune stratégie : {', '.join(inconnus)}.")
     log.info("Compte après la clôture : " + (", ".join(f"{k} {v:.0%}" for k, v in sorted(part.items())) or "vide"))
@@ -166,6 +172,8 @@ def programme(ouverture: datetime, fermeture: datetime, reequilibrage: bool = Fa
     if PROTECTION_ACTIVE:
         p.append((fermeture - timedelta(minutes=3), "protection-lecture", bot_protection.lire))
         p.append((fermeture - timedelta(seconds=90), "protection", bot_protection.agir))
+    if TRESOR_ACTIF:
+        p.append((fermeture - timedelta(seconds=75), "tresor", bot_tresor.agir))
     if SOIR_ACTIF:
         p.append((ouverture + timedelta(minutes=3), "soir-vente", bot_soir.matin))
         p.append((fermeture - timedelta(minutes=1), "soir-achat", lambda t: bot_soir.achat(fermeture)))
@@ -229,7 +237,7 @@ def principal(max_minutes: int, maintenant=lambda: datetime.now(bz.NY), dormir=p
     if attente > 0:
         dormir(attente)
     log.info("Séance terminée.")
-    for verification in (controle_final, lambda: resumer(), publier, lambda: perf_du_mois(jour, [s[0] for s in seances])):
+    for verification in (lambda: controle_final(jour), lambda: resumer(), publier, lambda: perf_du_mois(jour, [s[0] for s in seances])):
         try:
             verification()
         except Exception:
@@ -238,7 +246,7 @@ def principal(max_minutes: int, maintenant=lambda: datetime.now(bz.NY), dormir=p
 
 
 def resumer():
-    resume = "\n".join([bz.rapport()] * ZONE_ACTIVE + [bot_soir.rapport()] * SOIR_ACTIF + [bot_protection.rapport()] * PROTECTION_ACTIVE)
+    resume = "\n".join([bz.rapport()] * ZONE_ACTIVE + [bot_soir.rapport()] * SOIR_ACTIF + [bot_protection.rapport()] * PROTECTION_ACTIVE + [bot_tresor.rapport()] * TRESOR_ACTIF)
     log.info(resume)
     if os.getenv("GITHUB_STEP_SUMMARY"):
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:

@@ -47,11 +47,11 @@ jobs:
           cache: pip
       - run: pip install -q "alpaca-py>=0.35.0" "pandas>=2.2.0" "numpy>=1.26.0" python-dotenv requests tzdata pywebpush
       - if: ${{ inputs.mode == 'verifier' }}
-        run: python bot_zone.py --verifier && python bot_soir.py --verifier && python bot_protection.py --verifier && python bot_base.py --dry-run --force
+        run: python bot_zone.py --verifier && python bot_soir.py --verifier && python bot_protection.py --verifier && python bot_tresor.py --verifier && python bot_base.py --dry-run --force
       - if: ${{ inputs.mode == 'backtest' }}
         run: python backtest_zone.py 2016
       - if: ${{ inputs.mode == 'rapport' }}
-        run: python bot_zone.py --rapport && python bot_soir.py --rapport && python bot_protection.py --rapport
+        run: python bot_zone.py --rapport && python bot_soir.py --rapport && python bot_protection.py --rapport && python bot_tresor.py --rapport
       - id: seance
         if: ${{ github.event_name == 'schedule' || inputs.mode == 'seance' }}
         env:
