@@ -48,3 +48,8 @@ Correction Alpaca : TMF est bloqué à 100 %, pas 75 %. Robot Alpaca avec le Tr�
 Allemagne (ETF longs : Sharpe 0,69, mais taux officiels à 10 ans : t = 0,0), Japon (0,5), Royaume-Uni (1,8). Veille et jour de Fed, veille de jour férié, retour à la moyenne entre indices US.
 ## Combinaison
 Rééquilibrage 0,5 + Canada 60 % + Australie 60 % : +50,0 %/an, perte 13,1 %, Sharpe 2,02, 2007-10 18,7 %, rejouées 17,8 / 24,4, frais x3 +47,0 %. Gains des poches en futures divisés par deux : +40,8 %, perte 15,9 %.
+
+# Viser 100 %/an (2 janvier, suite)
+`backtest_autres.py` (14 marchés, 2016-26) : zone de bruit et dernière demi-heure (Baltussen et al. 2021). À 2 pb, aucun marché ne passe (Sharpe > 0,4 sur les deux périodes) hors QQQ, déjà utilisé ; SMH le plus proche (0,11 puis 0,57). Dernière demi-heure négative après frais presque partout.
+`soirs.py` : achat du soir sur 44 ETF, 88 essais, 7 passent (DBB, GDX, SOYB, VIXM, WEAT x2, QQQ), aucun groupe cohérent, marchés peu liquides : compatible avec le hasard, non retenu.
+`cent.py` : version IBKR + 2 nouvelles, multipliée par k. x1 : +50 %, perte 13 % ; x1,5 : +79 %, 20 % ; x2 : +111 %, 26 % (2007-10 : 35 % ; rejouées 34 / 45 %). Gains futures divisés par deux, x2 : +86 %, 34 % (38 / 50 %).
