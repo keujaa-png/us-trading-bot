@@ -48,7 +48,7 @@ if __name__ == "__main__":
     bx.clotures = lambda dc, titres=("SHY", "BIL"), jours=460: tf.prix(.0001, titres); bx.calendrier = lambda tc, jour: [x.date() for x in pd.bdate_range(jour.replace(day=1), jour + timedelta(days=62))]; si.bt.calendrier = bx.calendrier
     idx = pd.bdate_range(end=pd.Timestamp(jours[-1]), periods=400); t = np.arange(400); import base_strategy as bs
     fermes = pd.DataFrame({k: 100 * np.exp((.0004 + .00002 * i) * t) for i, k in enumerate(bs.SIGNAL_TICKERS)} | {"HYG": 100 + t * .01, "SHY": 100 + t * .001}, index=idx)
-    bot_base.fetch_closes = lambda dc: fermes; bot_base.period_end_flags = lambda tc: (True, True); bot_base.load_dotenv = lambda: None; bp.indices = lambda m, controle_age=True: (16.2, 18.9)
+    bot_base.fetch_closes = lambda dc: fermes; idl = pd.bdate_range(end=pd.Timestamp(jours[-1]), periods=800); bot_base.fetch_monde = lambda dc: pd.DataFrame({k: 100 + np.arange(800) * (.03 if k == "SPY" else .01) for k in bs.MONDE_TICKERS}, index=idl); bot_base.period_end_flags = lambda tc: (True, True); bot_base.load_dotenv = lambda: None; bp.indices = lambda m, controle_age=True: (16.2, 18.9)
     dc = bz.clients()[1]; vrai = dc.get_stock_bars
     def barres(r):
         if r.symbol_or_symbols != "SPY" and r.symbol_or_symbols != ["SPY"]: return vrai(r)
@@ -60,6 +60,7 @@ if __name__ == "__main__":
     for j in jours:
         H.t = datetime(j.year, j.month, j.day, 9, 31, tzinfo=NY); bot_base.run() if j == j0 else None; bx.agir(); tf.tz.journee(j)
         H.t = datetime(j.year, j.month, j.day, 16, 5, tzinfo=NY); e = si.etat({"t": H.t.isoformat(), "nom": "taux"}); vus.append(e["compte"]["capital"])
+    assert e["signaux"]["base"]["pays"] == {"monde": .0753, "us": .2239, "ouvert": False}, e["signaux"]["base"].get("pays")
     json.dumps(e); p = {x["s"]: x for x in e["positions"]}; assert len(e["jours"]) == 5 and {"ZT", "SSO", "QLD"} <= set(p) and e["compte"]["veille"] == e["jours"][-2][1] and "DU" not in json.dumps({k: v for k, v in e.items() if k != "ordres"}) and c.compte not in json.dumps(e)
     autres = sum(sum(t["gain"] for t in r["trades"]) + r["ouvert"] for r in e["resultats"].values()); assert abs(autres) < 2e5 and {x["qui"] for x in e["ordres"]} >= {"base", "zone", "deux_ans"}, autres
     x = e["sante"]; assert set(x) == {"robot", "base", *si.NOMS} and {v["n"] for v in x.values()} <= {"v", "o"} and x["zone"]["seances"] == 4 and e["controle"] is None, x

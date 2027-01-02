@@ -74,6 +74,41 @@ def fetch_closes(dc: StockHistoricalDataClient) -> pd.DataFrame:
     return closes[bs.SIGNAL_TICKERS].sort_index().dropna()
 
 
+def fetch_monde(dc: StockHistoricalDataClient) -> pd.DataFrame:
+    """3 ans et demi de clôtures ajustées des pays, d'EFA, d'EEM et de SPY, et leur prix d'il y a un quart d'heure comme clôture du jour.
+
+    Flux complet (SIP) : plusieurs de ces ETF s'échangent trop peu sur IEX. Lu à part, pour qu'un pays sans cours n'efface jamais un jour des autres titres."""
+    now = datetime.now(timezone.utc)
+    minuit = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    lire = lambda pas, debut, fin: dc.get_stock_bars(StockBarsRequest(symbol_or_symbols=bs.MONDE_TICKERS, timeframe=pas, start=debut, end=fin, adjustment=Adjustment.ALL, feed=DataFeed.SIP)).df["close"].unstack(level=0)
+    c = lire(TimeFrame.Day, now - timedelta(days=1280), minuit)
+    c.index = pd.DatetimeIndex(c.index).tz_convert(NY).normalize().tz_localize(None)
+    today = pd.Timestamp(datetime.now(NY).date())
+    c = c[c.index < today].reindex(columns=bs.MONDE_TICKERS)
+    d = lire(TimeFrame.Minute, now - timedelta(hours=6), now - timedelta(minutes=16)) if datetime.now(NY).weekday() < 5 else pd.DataFrame()
+    if len(d):
+        d = d[pd.DatetimeIndex(d.index).tz_convert(NY).normalize().tz_localize(None) == today]
+    if len(d):
+        c.loc[today] = d.ffill().iloc[-1].reindex(bs.MONDE_TICKERS)
+    return c.sort_index().ffill(limit=5)
+
+
+def monde(dc, positions) -> pd.DataFrame | None:
+    """Clôtures des pays, ou None si elles sont illisibles : Dual Momentum reste alors sur les secteurs US. Si un pays est détenu, on s'arrête plutôt que de le vendre à l'aveugle."""
+    for essai in range(3):
+        time.sleep(5 * essai)
+        try:
+            c = fetch_monde(dc)
+            bs.bascule(c, c.index[-1])
+            return c
+        except Exception as e:
+            erreur = e
+    if any(s in bs.PAYS for s in positions):
+        raise RuntimeError(f"Cours des pays illisibles ({type(erreur).__name__}) alors qu'un pays est détenu : rien n'est changé aujourd'hui.")
+    log.warning(f"Cours des pays illisibles ({type(erreur).__name__}) : Dual Momentum reste sur les secteurs US.")
+    return None
+
+
 def period_end_flags(tc: TradingClient):
     """Aujourd'hui est-il le dernier jour de bourse de la semaine / du mois ? (calendrier officiel Alpaca)"""
     today = datetime.now(NY).date()
@@ -136,14 +171,16 @@ def run(check_window=False, dry_run=False, force=False):
         leverage = 1.0
 
     week_end, month_end = period_end_flags(tc)
-    d = bs.decide(fetch_closes(dc), week_end, month_end, leverage, force)
+    positions = {p.symbol: float(p.market_value) for p in tc.get_all_positions()}
+    d = bs.decide(fetch_closes(dc), week_end, month_end, leverage, force, monde(dc, positions))
+    if d["pays"]:
+        log.info(f"Autres pays : {'OUVERTS' if d['pays']['ouvert'] else 'fermés'} (reste du monde {d['pays']['monde']:+.0%} sur 3 ans, S&P 500 {d['pays']['us']:+.0%})")
     log.info(f"Dual Momentum (signal du {d['dm_asof'].date()}) : {d['dm']}")
     log.info(f"Tendance (signal du {d['trend_asof'].date()}) : {d['trend']}")
     log.info("Filtres du levier : " + ", ".join(f"{n} {'en hausse' if v else 'EN BAISSE, moitié du levier coupée'}" for n, v in d["filtres"].items()))
     log.info(f"Cibles (% du capital) : " + ", ".join(f"{k} {v * 100:.1f}%" for k, v in d["targets"].items())
              + f" | exposition totale {sum(d['targets'].values()) * 100:.0f}%")
 
-    positions = {p.symbol: float(p.market_value) for p in tc.get_all_positions()}
     foreign = [s for s in positions if s not in bs.HOLDABLE]
     if foreign:
         log.warning(f"Positions hors stratégie laissées intactes : {foreign}")

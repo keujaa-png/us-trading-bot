@@ -37,6 +37,17 @@ if __name__ == "__main__":
     # le jour de la mise en service : le compte actuel passe aux nouvelles cibles, ventes d'abord, sans dépasser 100 %
     pos = {"BIL": 25000, "SSO": 25000, "XLE": 16667, "XLP": 16667, "XLV": 16666}; w = cibles(); o = bs.plan_orders(w, pos, 100000)
     assert [x for _, x in o] == sorted(x for _, x in o) and abs(sum(x for _, x in o)) < 1 and all(abs(w.get(k, 0) * 100000 - pos.get(k, 0) - dict(o).get(k, 0)) < 2001 for k in set(w) | set(pos)); print("ok passage aux nouvelles cibles, ventes d'abord")
+    # bascule « pays » : fermée, rien ne change ; ouverte, les pays les plus forts entrent ; les pays qui n'existaient pas encore ou sans cours sont ignorés
+    JL = pd.bdate_range(end="2026-12-31", periods=800); tl = np.arange(800)
+    def monde(efa, eem, **k): return pd.DataFrame({s: 100 * np.exp(k.get(s, 0.00001 * i) * tl) for i, s in enumerate(bs.PAYS)} | {"EFA": 100 * np.exp(efa * tl), "EEM": 100 * np.exp(eem * tl), "SPY": 100 * np.exp(.0005 * tl)}, index=JL)
+    c = marche(); avant = bs.decide(c, True, True); ferme = bs.decide(c, True, True, monde=monde(.0004, .0005)); assert not ferme["pays"]["ouvert"] and ferme["targets"] == avant["targets"] and avant["pays"] is None
+    d = bs.decide(c, True, True, monde=monde(.0009, .0004, EWJ=.004, EWG=.003)); w = d["targets"]; assert d["pays"]["ouvert"] and np.isclose(w["EWJ"], .4 / 3) and np.isclose(w["EWG"], .4 / 3) and np.isclose(sum(w.values()), 1) and sum(k in bs.PAYS for k in w) == 2, w
+    x = monde(.0009, .0004, EWJ=.004, EWG=.003); x.loc[x.index[:600], "EWJ"] = np.nan; w = bs.decide(c, True, True, monde=x)["targets"]; assert "EWJ" not in w and "EWG" in w, w
+    d = bs.decide(c, True, False, monde=monde(.0009, .0004, EWJ=.004)); assert not d["rebalance"] and "EWJ" in d["targets"]          # la bascule attend la fin du mois pour traiter
+    for faux in (monde(.0009, .0004).iloc[-500:], monde(.0009, .0004).assign(EFA=np.nan)):
+        try: bs.decide(c, True, True, monde=faux); raise SystemExit("aurait dû refuser")
+        except ValueError: pass
+    print("ok bascule pays : fermée, mêmes choix qu'avant ; ouverte, 2 pays forts à 13 % chacun ; données incomplètes refusées")
     # historique trop court ou signal absent : erreur visible, jamais un ordre au hasard
     for faux in (marche().iloc[-200:], marche().drop(columns=[bs.CREDIT])):
         try: bs.decide(faux, True, True); raise SystemExit("aurait dû refuser")

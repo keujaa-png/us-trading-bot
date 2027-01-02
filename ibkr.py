@@ -24,10 +24,13 @@ from zoneinfo import ZoneInfo
 
 from alpaca.common.exceptions import APIError
 from alpaca.data.enums import DataFeed
-from alpaca.data.requests import StockLatestTradeRequest
+from alpaca.data.requests import StockBarsRequest, StockLatestTradeRequest
+from alpaca.data.timeframe import TimeFrame
 from alpaca.trading.enums import OrderSide, OrderStatus, QueryOrderStatus
 from alpaca.trading.requests import GetCalendarRequest
 from ib_async import IB, Future, MarketOrder, Stock, StartupFetch
+
+from base_strategy import PAYS
 
 NY = ZoneInfo("America/New_York")
 LECTURES = StartupFetch.POSITIONS | StartupFetch.ORDERS_OPEN | StartupFetch.ORDERS_COMPLETE | StartupFetch.ACCOUNT_UPDATES | StartupFetch.EXECUTIONS
@@ -317,6 +320,10 @@ class Compte:
         raise APIError("Prochaine ouverture illisible.")
 
     def _prix(self, titre: str) -> float:
+        if titre in PAYS:       # trop peu échangés sur IEX : dernier prix du flux complet, vieux d'un quart d'heure
+            fin = datetime.now(timezone.utc) - timedelta(minutes=16)
+            b = self.donnees.get_stock_bars(StockBarsRequest(symbol_or_symbols=titre, timeframe=TimeFrame.Minute, start=fin - timedelta(days=5), end=fin, feed=DataFeed.SIP)).df
+            return float(b["close"].iloc[-1])
         return float(self.donnees.get_stock_latest_trade(StockLatestTradeRequest(symbol_or_symbols=titre, feed=DataFeed.IEX))[titre].price)
 
     def _contrat(self, titre: str):

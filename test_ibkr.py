@@ -36,6 +36,10 @@ FIXES = {t: 40.0 + 7 * i for i, t in enumerate(sorted({*bs.HOLDABLE, *bs.SIGNAL_
 
 
 class Donnees(tz.FauxDC):
+    def get_stock_bars(self, r):
+        if r.symbol_or_symbols not in bs.PAYS: return super().get_stock_bars(r)
+        assert r.feed.value == "sip" and r.end <= (H.t - timedelta(minutes=15, seconds=59)).astimezone(ibkr.timezone.utc).replace(tzinfo=None); return types.SimpleNamespace(df=pd.DataFrame({"close": [1.0, FIXES[r.symbol_or_symbols]]}))
+
     def get_stock_latest_trade(self, r):
         x = self.d[self.d.index + timedelta(minutes=1) <= H.t].iloc[-1]
         t = [r.symbol_or_symbols] if isinstance(r.symbol_or_symbols, str) else r.symbol_or_symbols
@@ -225,6 +229,9 @@ if __name__ == "__main__":
     idx = pd.bdate_range(end=pd.Timestamp(j), periods=400); t = np.arange(400)
     def clotures(credit): return pd.DataFrame({k: 100 * np.exp((.0004 + .00002 * i) * t) for i, k in enumerate(bs.SIGNAL_TICKERS)} | {"HYG": 100 + credit * t * .01, "SHY": 100 + t * .001}, index=idx)
     bot_base.period_end_flags = lambda tc: (True, True); bot_base.load_dotenv = lambda: None; lanceur.PROTECTION_ACTIVE = True
+    idl = pd.bdate_range(end=pd.Timestamp(j), periods=800); tl = np.arange(800); plat = {s: 100 + tl * .001 for s in bs.PAYS}
+    def pays(ouvert): return pd.DataFrame(plat | {"EWJ": 100 * np.exp(.004 * tl), "EWG": 100 * np.exp(.003 * tl), "EFA": 100 * np.exp((.0009 if ouvert else .0001) * tl), "EEM": 100 * np.exp(.0002 * tl), "SPY": 100 * np.exp(.0004 * tl)}, index=idl)
+    bot_base.fetch_monde = lambda dc: pays(False)
     c, ib = installer(d); f = datetime(j.year, j.month, j.day, 15, 50, tzinfo=NY); H.t = f; bot_base.fetch_closes = lambda dc: clotures(1); bot_base.run()
     cible = bs.decide(clotures(1), True, True)["targets"]; part = {k: q * ib.px(k) / ib.capital() for k, q in ib.pos.items()}
     assert set(part) == set(cible) and all(-.002 <= cible[k] - part[k] <= ib.px(k) / ib.capital() + .002 for k in cible) and {"SSO", "QLD"} <= set(part); n = len(ib.envoyes)
@@ -234,6 +241,18 @@ if __name__ == "__main__":
     H.t = f + timedelta(days=1, minutes=3); bot_base.fetch_closes = lambda dc: clotures(-1); bot_base.run(); assert abs(ib.pos["SSO"] * ib.px("SSO") / ib.capital() - .10) < .003; print("ok filtre crédit : moitié du levier vendue")
     ib.interdits["QLD"] = "No trading permission"; avant = len(ib.envoyes)
     k = jours[jours.index(j) + 2]; bot_base.fetch_closes = lambda dc: clotures(1); H.t = datetime(k.year, k.month, k.day, 15, 51, tzinfo=NY); vus = []; vrai = bot_base.log.error; bot_base.log.error = vus.append; bot_base.run(); bot_base.log.error = vrai; assert any("No trading permission" in x for x in vus) and len(ib.envoyes) > avant and ib.pos["SSO"] * ib.px("SSO") / ib.capital() > .19; print("ok un titre refusé n'arrête pas les autres")
+
+    # bascule « pays » : les pays s'achètent quand elle s'ouvre, se vendent quand elle se ferme ; cours illisibles avec un pays en main : on ne touche à rien
+    c, ib = installer(d); H.t = f; bot_base.run(); assert not set(ib.pos) & set(bs.PAYS); H.t = f + timedelta(days=1); bot_base.fetch_monde = lambda dc: pays(True); bot_base.run()
+    w = {k: ib.pos.get(k, 0) * ib.px(k) / ib.capital() for k in ("EWJ", "EWG")}; assert all(.12 < v <= .1334 for v in w.values()) and .97 < sum(q * ib.px(k) for k, q in ib.pos.items()) / ib.capital() <= 1.001, w
+    vus = []; vrai = lanceur.log.error; lanceur.log.error = vus.append; lanceur.controle_final(j); lanceur.log.error = vrai; assert not vus, vus
+    def casse(dc): raise ConnectionError("réseau")
+    dodo, bot_base.time.sleep = bot_base.time.sleep, lambda s: None; H.t = f + timedelta(days=2); bot_base.fetch_monde = casse; n = len(ib.envoyes)
+    try: bot_base.run(); raise SystemExit("aurait dû s'arrêter")
+    except RuntimeError as e: assert "pays est détenu" in str(e) and len(ib.envoyes) == n
+    bot_base.fetch_monde = lambda dc: pays(False); bot_base.run(); assert not set(ib.pos) & set(bs.PAYS)
+    H.t += timedelta(minutes=3); bot_base.fetch_monde = casse; vus = []; vrai = bot_base.log.warning; bot_base.log.warning = vus.append; bot_base.run(); bot_base.log.warning = vrai; bot_base.time.sleep = dodo; assert any("reste sur les secteurs US" in x for x in vus); bot_base.fetch_monde = lambda dc: pays(False)
+    print("ok bascule pays : achat à l'ouverture, vente à la fermeture, rien à l'aveugle si les cours manquent")
 
     # levier x1,25 : toutes les tailles suivent, la vraie valeur du compte et la marge disponible ne changent pas
     os.environ["IBKR_LEVIER"] = "1,25"; c, ib = installer(d); H.t = f; x = c.get_account(); assert float(x.equity) == 125_000 and x.reel == 100_000 and float(x.buying_power) == 200_000

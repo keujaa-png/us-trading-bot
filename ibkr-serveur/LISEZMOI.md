@@ -33,6 +33,11 @@ Mot de passe IBKR refusé : `sudo bash robots/ibkr-serveur/identifiants.sh`. Cl�
 
 Le compte paper est alors public, comme celui d'Alpaca, sans son numéro. L'app le montre sous « IBKR ».
 
+## Autres pays
+
+Dual Momentum ne regarde que les secteurs US et l'or tant que le S&P 500 bat le reste du monde (moyenne d'EFA et d'EEM) sur 3 ans. Sinon, en fin de mois, il choisit aussi parmi 19 ETF de pays
+cotés à New York (Japon, Allemagne, Inde, Brésil...). Choix de Jack, 2 janv. 2027. Étude : branche `etude-20`, `etudes_30dec/RESULTATS_2janv.md`. Sur 2011-2026 : aucun coût, presque toujours fermée. Sur 2003-2007 : environ +5 points par an.
+
 ## Levier
 
 Aucun au départ (`IBKR_LEVIER=1` dans `.env`, choix du 2 janv. 2027). Avec `IBKR_LEVIER=1.25`, chaque taille est calculée sur la valeur du compte multipliée par 1,25.

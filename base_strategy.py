@@ -5,6 +5,9 @@ Trois règles limitent les pertes (choix de Jack, 30 déc. 2026) :
 - émergents : si VWO (pays émergents) a baissé sur 126 séances, l'autre moitié est vendue ;
 - réserve : 10 % d'or (GLD) et 10 % d'obligations d'État (IEF) en permanence, pris sur tout le reste.
 
+Bascule « pays » (choix de Jack, 2 janv. 2027) : si le reste du monde (moyenne d'EFA et d'EEM) a fait mieux que le S&P 500 sur 3 ans en fin de mois,
+Dual Momentum choisit ses 3 titres parmi les secteurs US ET 19 pays. Sinon, secteurs US et or seulement, comme avant.
+
 Fonctions pures (aucun accès courtier) : à partir des clôtures journalières ajustées, elles renvoient
 les poids cibles en fraction du capital total. Utilisées par bot_base.py.
 """
@@ -17,7 +20,10 @@ CASH_HOLD = "BIL"     # ce qu'on détient réellement comme cash rémunéré
 TREND_POCKETS = [("SPY", "SSO"), ("QQQ", "QLD")]  # (indice 1x pour le signal, ETF 2x détenu)
 CREDIT, EMERGENTS = "HYG", "VWO"      # filtres du levier : signaux seulement, jamais achetés
 SIGNAL_TICKERS = OFFENSIVE + [BOND, CASH_SIGNAL, "SPY", "QQQ", CREDIT, EMERGENTS]
-HOLDABLE = OFFENSIVE + [BOND, CASH_HOLD, "SSO", "QLD"]
+PAYS = ["EWJ", "EWG", "EWU", "EWQ", "EWH", "EWA", "EWC", "EWW", "EWL", "EWP", "EWI", "EWN", "EWD", "EWS", "EWT", "EWY", "EWZ", "FXI", "INDA"]
+MONDE, US = ["EFA", "EEM"], "SPY"     # signal de la bascule, jamais achetés
+MONDE_TICKERS = PAYS + MONDE + [US]
+HOLDABLE = OFFENSIVE + [BOND, CASH_HOLD, "SSO", "QLD"] + PAYS
 
 TOP_N = 3
 LOOKBACKS = [63, 126, 252]
@@ -26,6 +32,7 @@ DM_SHARE = 0.5        # part du capital allouée au Dual Momentum
 TREND_SHARE = 0.5     # part du capital allouée à la tendance à levier
 RESERVE = {"GLD": 0.10, BOND: 0.10}      # gardé en permanence ; DM_SHARE et TREND_SHARE s'appliquent au reste
 EMERGENTS_JOURS = 126
+MONDE_JOURS = 756     # 3 ans de séances
 DM_LEVERAGE = 1.0     # levier sur les slots offensifs du Dual Momentum (1.0 = sans marge, 1.5 = marge)
 MIN_HISTORY = max(LOOKBACKS) + 1
 
@@ -43,15 +50,29 @@ def last_period_ends(index: pd.DatetimeIndex, today_is_week_end: bool, today_is_
     return week_asof, month_asof, prev_week
 
 
-def dm_weights(closes: pd.DataFrame, asof, leverage: float = DM_LEVERAGE) -> dict:
-    """Dual Momentum sectoriel : Top 3 par score 3/6/12 mois, repli IEF ou cash slot par slot."""
+def bascule(monde: pd.DataFrame, asof) -> dict:
+    """Le reste du monde a-t-il battu le S&P 500 sur 3 ans à cette date ? Données absentes ou trop courtes : erreur, jamais une réponse au hasard."""
+    c = monde.loc[:asof, MONDE + [US]]
+    if len(c) < MONDE_JOURS + 1 or c.iloc[[-1, -1 - MONDE_JOURS]].isna().any(axis=None):
+        raise ValueError(f"Historique des pays insuffisant : {len(c)} jours < {MONDE_JOURS + 1}")
+    g = c.iloc[-1] / c.iloc[-1 - MONDE_JOURS] - 1
+    return {"monde": float(g[MONDE].mean()), "us": float(g[US]), "ouvert": bool(g[MONDE].mean() > g[US])}
+
+
+def dm_weights(closes: pd.DataFrame, asof, leverage: float = DM_LEVERAGE, monde: pd.DataFrame | None = None) -> dict:
+    """Dual Momentum : Top 3 par score 3/6/12 mois, repli IEF ou cash slot par slot. `monde` : clôtures des pays, lues seulement si la bascule est ouverte."""
     c = closes.loc[:asof]
     if len(c) < MIN_HISTORY:
         raise ValueError(f"Historique insuffisant : {len(c)} jours < {MIN_HISTORY}")
     score = sum(c.iloc[-1] / c.iloc[-1 - lb] - 1 for lb in LOOKBACKS) / len(LOOKBACKS)
     cash_sc = score[CASH_SIGNAL]
+    candidats = score[OFFENSIVE]
+    if monde is not None and bascule(monde, asof)["ouvert"]:
+        p = monde.loc[:asof, PAYS]
+        candidats = pd.concat([candidats, (sum(p.iloc[-1] / p.iloc[-1 - lb] - 1 for lb in LOOKBACKS) / len(LOOKBACKS)).dropna()])
+        score = pd.concat([score, candidats[[k for k in candidats.index if k not in score.index]]])
     w = {}
-    for asset in score[OFFENSIVE].nlargest(TOP_N).index:
+    for asset in candidats.nlargest(TOP_N).index:
         if score[asset] > cash_sc:
             w[asset] = w.get(asset, 0.0) + DM_SHARE * leverage / TOP_N
         else:
@@ -106,14 +127,14 @@ def net_cash_against_margin(targets: dict) -> dict:
     return targets
 
 
-def decide(closes: pd.DataFrame, today_is_week_end: bool, today_is_month_end: bool, leverage: float = DM_LEVERAGE, force: bool = False) -> dict:
+def decide(closes: pd.DataFrame, today_is_week_end: bool, today_is_month_end: bool, leverage: float = DM_LEVERAGE, force: bool = False, monde: pd.DataFrame | None = None) -> dict:
     """Renvoie les poids cibles et s'il faut rééquilibrer aujourd'hui.
 
     Rééquilibrage complet : en fin de mois, ou en fin de semaine si une poche de tendance a changé d'état,
     ou si force=True (premier lancement).
     """
     week_asof, month_asof, prev_week = last_period_ends(closes.index, today_is_week_end, today_is_month_end)
-    dm = dm_weights(closes, month_asof, leverage)
+    dm = dm_weights(closes, month_asof, leverage, monde)
     trend = trend_weights(closes, week_asof)
     trend_before = trend_weights(closes, prev_week)
     today = closes.index[-1]
@@ -128,7 +149,7 @@ def decide(closes: pd.DataFrame, today_is_week_end: bool, today_is_month_end: bo
         reason = None
     return {
         "targets": net_cash_against_margin(avec_reserve(merge(dm, trend))), "filtres": filtres(closes, week_asof), "dm": dm, "trend": trend, "rebalance": reason is not None, "reason": reason,
-        "dm_asof": month_asof, "trend_asof": week_asof,
+        "dm_asof": month_asof, "trend_asof": week_asof, "pays": None if monde is None else bascule(monde, month_asof),
     }
 
 

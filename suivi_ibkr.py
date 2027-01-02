@@ -43,6 +43,20 @@ def masquer(texte: str) -> str:
     return re.sub(r"\b(?:gh[a-z]_|github_pat_)\w+|\b(?:PK|AK|CK)[A-Z0-9]{14,}\b|\b\d{1,3}(?:\.\d{1,3}){3}\b|\b(?=\w*\d)(?=\w*[a-z])(?=\w*[A-Z])\w{32,}\b", "***", texte)
 
 
+_pays = {}
+
+
+def pays(dc):
+    """Bascule « pays » de Dual Momentum telle qu'elle serait ce soir ; relue une fois par jour."""
+    jour = datetime.now(bot_base.NY).date()
+    if _pays.get("jour") != jour:
+        v = suivi.essayer("Pays", lambda: (lambda c: bs.bascule(c, c.index[-1]))(bot_base.fetch_monde(dc)), None)
+        if v is None:
+            return None
+        _pays.update(jour=jour, v={k: round(x, 4) if isinstance(x, float) else x for k, x in v.items()})
+    return _pays["v"]
+
+
 class Carnet(logging.Handler):
     def emit(self, r):
         ERREURS.append((datetime.now(timezone.utc).isoformat(timespec="seconds"), masquer(f"{r.name} : {r.getMessage()}")[:300]))
@@ -156,7 +170,7 @@ def etat(prochain=None) -> dict:
         "signaux": {"zone": bz.DERNIER, "soir": {"place": round(bot_soir.place(q.close, q.high, q.low), 3), "seuil": bot_soir.SEUIL, "prix": q.close, "haut": q.high, "bas": q.low} if q else None,
                     "vix": {"vix": vix[0], "vix3m": vix[1], "part": part} if vix else None,
                     "mois": suivi.essayer("Fin de mois", lambda: dict(zip(("achat", "vente"), (str(x) if x else None for x in bt.dates(jour, bt.calendrier(tc, jour))))), None),
-                    "base": {**suivi.essayer("Tendance", lambda: suivi.tendance(clotures), {}), "fin_mois": str(fin_mois) if fin_mois else None}},
+                    "base": {**suivi.essayer("Tendance", lambda: suivi.tendance(clotures), {}), "pays": pays(dc), "fin_mois": str(fin_mois) if fin_mois else None}},
         "regime": {"bourse": suivi.essayer("Régime Bourse", lambda: regime.bourse(clotures, vix), None), "expo": round(sum(p["part"] * beta.get(p["s"], 1) for p in pos), 3)},
         "prochain": prochain, "alertes": [{"t": t, "txt": x} for t, x in reversed(ERREURS)],
         "sante": suivi.essayer("Santé des stratégies", lambda: sante.bilan("ibkr", jours, {n: {j: g.get(n, 0.0) for j, g in h.get("gains", {}).items()} for n in NOMS}), None),
