@@ -72,6 +72,12 @@ C'est une assurance : elle amortit les krachs rapides (2020, 2025), pas les bais
 Si le VIX ou le S&P 500 est illisible ce jour-là, la position ne change pas. Pour la couper : `PROTECTION_ACTIVE = False` dans `lanceur.py`.
 Tests hors ligne : `test_protection.py`. Elle refuse aussi de tourner si `PAPER_TRADING=false`.
 
+## Les stratégies marchent-elles encore ?
+
+`sante.py` donne un voyant par stratégie, affiché dans l'app (onglet Alertes) et résumé dans la notification du mois. Orange : un résultat qui n'arrive qu'une fois sur 20 quand tout va bien.
+Rouge : recul qu'une stratégie deux fois moins bonne que prévu ne dépasse qu'une fois sur 20 en 3 ans, ou perte sur 3 ans. Robot entier : orange à 17 % de recul, arrêt conseillé à 25 %. Rien ne s'arrête tout seul.
+Il rejoue aussi la zone de bruit et l'achat du soir sur les 21 dernières séances (depuis le 4 janv. 2027) et compare avec les vrais ordres. Tests hors ligne : `test_sante.py`.
+
 ## Robot : Trésor fin de mois (paper, actif depuis le 2 janv. 2027)
 
 `bot_tresor.py` : achat de TMF (obligations du Trésor à 20 ans et plus, x3) à la clôture quand il reste 5 séances dans le mois, vente à la dernière clôture.

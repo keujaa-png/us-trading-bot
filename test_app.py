@@ -67,9 +67,9 @@ if __name__ == "__main__":
     suivi._gh = lambda meth, ch, **k: rep({"sha": "abc", "content": abime} if ch.startswith("contents/") else {"content": base64.b64encode(garde[0][1]).decode()} if ch == "git/blobs/abc" else {}); assert notif.abonnes() == [abo]; print("ok abonnements : propriétaire seulement, gardés chiffrés")
     # perf du mois envoyée au soir du dernier jour seulement ; ordres neufs annoncés une fois
     envois = []; notif.envoyer = lambda g, t, c, *a, **k: envois.append((g, t, c)); os.environ["GH_TOKEN"] = "essai"
-    base = {"mois": [{"m": "2026-12", "p": -0.0051, "spy": 0.004}], "compte": {"capital": 99490}, "jours": [["2026-12-02", 100000]], "ordres": []}; suivi.publier = lambda p: base
+    base = {"mois": [{"m": "2026-12", "p": -0.0051, "spy": 0.004}], "compte": {"capital": 99490}, "jours": [["2026-12-02", 100000]], "ordres": [], "sante": {"robot": {"n": "v"}, "zone": {"n": "v"}}, "controle": None}; suivi.publier = lambda p: base
     cal = [date(2026, 12, 30), date(2026, 12, 31), date(2027, 1, 4)]; lanceur.perf_du_mois(cal[0], cal); assert not envois; lanceur.perf_du_mois(cal[1], cal)
-    assert envois == [("mois", "Perf du mois : −0,51 %", "S&P 500 : +0,40 %\nDepuis le début : −0,51 %")]; print("ok perf du mois :", envois[0][1], "|", envois[0][2].replace("\n", " | ")); envois.clear()
+    assert envois == [("mois", "Perf du mois : −0,51 %", "S&P 500 : +0,40 %\nDepuis le début : −0,51 %\nStratégies : rien d'anormal.")]; print("ok perf du mois :", envois[0][1], "|", envois[0][2].replace("\n", " | ")); envois.clear()
     x = {"t": "1", "s": "QQQ", "sens": 1, "q": 100, "prix": 680.0, "etat": "filled"}; lanceur.noter_ordres({"ordres": []}); lanceur.noter_ordres({"ordres": [x]}); lanceur.noter_ordres({"ordres": [x]})
     assert envois == [("ordres", "Ordre passé", "Achat QQQ, 68 000 $")], envois; print("ok ordre annoncé une seule fois")
     # l'attente tient l'app à jour sans dépasser l'heure

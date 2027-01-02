@@ -59,7 +59,8 @@ function sante() {   // [niveau, texte]
   if (ouvertes) return ["e", ouvertes > 1 ? `${ouvertes} problèmes en cours` : "Un problème en cours"];
   if (!E) return ["o", err || (ib() ? "Pas encore branché" : "Chargement…")];
   if (E.ouvert && age() > (ib() ? 40 : 25)) return ["w", "Données en retard"]; if (age() > 200) return ["w", "Robot silencieux"];
-  if (!ib() && robot === false) return ["w", "Robot à l'arrêt"]; return ["", "Tout fonctionne"];
+  if (!ib() && robot === false) return ["w", "Robot à l'arrêt"]; const h = E.sante;
+  if (h?.robot.n === "r") return ["e", "Recul trop fort : arrêt conseillé"]; if (h && Object.values(h).some(x => x.n === "r")) return ["w", "Une stratégie à couper"]; return ["", "Tout fonctionne"];
 }
 
 // ---------- écrans
@@ -97,6 +98,14 @@ const SIMU = `<p class="note">Simulation 2011-2026 : <b>+50 % par an</b>, perte 
 function vAttente() {   // compte IBKR pas encore branché
   return `<h1>Compte IBKR <span class="pill">Argent fictif</span></h1><p class="rg mitigé" style="font-size:26px">Pas encore branché</p><p class="mut">Les robots publient ce compte dès qu'ils tournent sur ton serveur.</p>${SIMU}<h2>Les ${Object.keys(IBKR).length} stratégies</h2>` + Object.keys(IBKR).map(k => `<section class="card"><div class="hd"><h3><i class="key" style="background:var(--c-${k})"></i>${IBKR[k].n}</h3></div><p class="mut s">${IBKR[k].d}</p></section>`).join("");
 }
+const VO = { v: ["Normal", "up"], o: ["À surveiller", "warn"], r: ["À couper", "dn"] }, feu = x => `<i class="feu ${x.n}"></i>`;
+function vSante() {   // voyants : la stratégie marche-t-elle encore ?
+  const s = E.sante, c = E.controle; if (!s) return ""; const r = s.robot, l = Object.keys(S).filter(k => s[k]);
+  const ligne = (n, x, t) => `<div class="row"><span><b>${n}</b><span class="s">${esc(x.d)}</span></span><span class="${VO[x.n][1]}">${feu(x)}<b>${t || VO[x.n][0]}</b></span></div>`;
+  return `<h2>Les stratégies marchent-elles encore ?</h2>${ligne("Robot entier", r, r.n === "r" ? "Arrêt conseillé" : "")}${l.map(k => ligne(S[k].n, s[k])).join("")}
+  <h2>Réel contre simulation</h2>${c ? ["zone", "soir"].filter(k => c[k]?.jours).map(k => { const x = c[k]; return `<div class="row"><span><b>${S[k].n}</b><span class="s">${x.jours} séance${x.jours > 1 ? "s" : ""}, mêmes décisions ${x.jours - x.differents.length} fois sur ${x.jours}</span><span class="s">réel ${pc(x.reel, 1)}, simulation ${pc(x.simule, 1)}</span></span><span class="${VO[x.n][1]}">${feu(x)}<b>${x.n === "v" ? "Conforme" : "Écart"}</b></span></div>` }).join("") : `<p class="empty">Commence après la séance du 4 janvier.</p>`}
+  <p class="s mut">Orange : résultat qui n'arrive qu'une fois sur 20 quand tout va bien. Rouge : trop loin de la simulation, ou perte sur 3 ans. Rien ne s'arrête tout seul : c'est toi qui décides.</p>`;
+}
 function courbeTrades(t, k) {   // petit cumul des gains
   if (t.length < 2) return ""; let c = 0; const y = [0, ...t.map(x => c += x.gain)], lo = Math.min(...y), hi = Math.max(...y), h = hi - lo || 1;
   return `<svg viewBox="0 0 300 60" preserveAspectRatio="none" style="width:100%;height:60px;display:block;margin:10px 0 4px" role="img" aria-label="Gain cumulé"><line x1="0" x2="300" y1="${56 - (0 - lo) / h * 52}" y2="${56 - (0 - lo) / h * 52}" stroke="var(--line)"/><polyline fill="none" stroke="var(--c-${k})" stroke-width="2" vector-effect="non-scaling-stroke" points="${y.map((v, i) => `${(i / (y.length - 1) * 300).toFixed(1)},${(56 - (v - lo) / h * 52).toFixed(1)}`).join(" ")}"/></svg>`;
@@ -112,7 +121,7 @@ function vStrategies() {
     deux_ans: () => tenus("deux_ans"), fonds: () => tenus("fonds"), mois: () => (s.mois?.achat ? kv("Prochain achat", jourC(s.mois.achat)) : "") + tenus("mois")
   }, tenus = k => E.positions.filter(p => p.qui === k).map(p => kv(`${p.q > 0 ? "Acheteur" : "Vendeur"}, ${esc(NOM[p.s] || p.s)}`, `${nf(Math.abs(p.part) * 100, 0)} % du compte`)).join("");
   return `<h1>Les ${Object.keys(S).length} stratégies</h1>${ib() ? SIMU : ""}` + Object.keys(S).map(k => { const [t, c] = etatStrat(k), r = st[k]; return `<section class="card" id="s-${k}"><div class="hd"><h3><i class="key" style="background:var(--c-${k})"></i>${S[k].n}</h3><span class="pill ${c}">${t}</span></div>
-    <p class="mut s">${S[k].d}</p>${kv("Gain", `${ga(r.gain)} (${pc(r.gain / d0)})`, cl(Math.round(r.gain)))}${k === "base" ? "" : kv("Trades gagnants", r.n ? `${r.ok} sur ${r.n}` : "aucun trade fini")}${courbeTrades(r.t, k)}${detail[k]()}${S[k].ref ? `<p class="s mut">${S[k].ref}</p>` : ""}</section>` }).join("");
+    <p class="mut s">${S[k].d}</p>${kv("Gain", `${ga(r.gain)} (${pc(r.gain / d0)})`, cl(Math.round(r.gain)))}${k === "base" ? "" : kv("Trades gagnants", r.n ? `${r.ok} sur ${r.n}` : "aucun trade fini")}${courbeTrades(r.t, k)}${detail[k]()}${E.sante?.[k] ? `<div class="kv"><span>Santé</span><b class="${VO[E.sante[k].n][1]}">${feu(E.sante[k])}${VO[E.sante[k].n][0]}</b></div>` : ""}${S[k].ref ? `<p class="s mut">${S[k].ref}</p>` : ""}</section>` }).join("");
 }
 function vOrdres() {
   const l = E.ordres.filter(o => filtre === "tout" || o.qui === filtre); let j = "", h = "";
@@ -125,7 +134,7 @@ function vAlertes() {
   const a = x => ib() ? `<div class="row"><span><b>${jourL(x.t).replace(/^./, c => c.toUpperCase())}, ${heure(x.t)}</b><span class="s">${esc(x.txt)}</span></span><span class="${x.open ? "dn" : "mut"}">${x.open ? "Récent" : "Ancien"}</span></div>` : `<a class="row" href="${esc(x.url)}" target="_blank" rel="noopener"><span><b>${jourL(x.t).replace(/^./, c => c.toUpperCase())}</b><span class="s">${esc(x.txt)}</span></span><span class="${x.open ? "dn" : "mut"}">${x.open ? "En cours" : "Réglé"}</span></a>`;
   return `<h1>État des robots</h1><p class="rg ${n === "e" ? "baisse" : n ? "mitigé" : "hausse"}" style="font-size:26px">${esc(t)}</p>
   ${E ? kv("Dernières données", `${jourC(E.maj.slice(0, 10))}, ${heure(E.maj)}`) : ""}${ib() ? kv("Robot", "Sur ton serveur") : kv("Robot sur GitHub", robot === null ? "–" : robot ? "En marche" : "À l'arrêt", robot === false ? "warn" : "")}${pr ? kv("Prochain rendez-vous", `${jourC(pr.t.slice(0, 10))}, ${heure(pr.t)}`) + `<p class="s mut" style="text-align:right;margin-top:-4px">${esc(noms[pr.nom] || pr.nom)}</p>` : ""}
-  <h2>Problèmes</h2>${alertes.map(a).join("") || `<p class="empty">Aucun problème signalé.</p>`}
+  ${E ? vSante() : ""}<h2>Problèmes techniques</h2>${alertes.map(a).join("") || `<p class="empty">Aucun problème signalé.</p>`}
   ${ib() ? `<h2>Tout arrêter</h2><p class="mut">Sur le serveur : <b>docker compose stop robots</b>. Les positions déjà ouvertes restent chez IBKR jusqu'à ce que tu les vendes.</p>` : `<h2>Notifications</h2>${vPush()}
   <h2>Tout arrêter</h2><p class="mut">Sur GitHub, touche « … » puis « Disable workflow ». Les positions déjà ouvertes restent sur Alpaca jusqu'à ce que tu les vendes.</p>
   <a class="act x" href="https://github.com/${DEPOT}/actions/workflows/robots.yml" target="_blank" rel="noopener">Ouvrir l'arrêt sur GitHub</a>`}`;

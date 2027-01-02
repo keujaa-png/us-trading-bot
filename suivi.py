@@ -29,6 +29,7 @@ import bot_soir
 import bot_tresor as bt
 import bot_zone as bz
 import regime
+import sante
 
 log = logging.getLogger("Suivi")
 PAPER = "https://paper-api.alpaca.markets/v2"
@@ -215,6 +216,8 @@ def etat(prochain=None) -> dict:
                     "vix": {"vix": vix[0], "vix3m": vix[1], "part": part} if vix else None, "tresor": essayer("Trésor", lambda: dict(zip(("achat", "vente"), (str(x) if x else None for x in bt.dates(maintenant.date(), bt.calendrier(tc, maintenant.date()))))), None), "base": {**dm, "fin_mois": str(fin_mois) if fin_mois else None}},
         "regime": {"bourse": essayer("Régime Bourse", lambda: regime.bourse(clotures, vix), None), "expo": round(sum(float(p.market_value) * beta.get(p.symbol, 1) for p in positions) / capital, 3)},
         "prochain": prochain,
+        "sante": essayer("Santé des stratégies", lambda: sante.bilan("alpaca", jours, sante.cumul_des_trades(res, jours[-1][0])), None),
+        "controle": essayer("Comparaison avec la simulation", lambda: sante.controle(dc, res, bz.LEVIER, maintenant), None),
     }
 
 
