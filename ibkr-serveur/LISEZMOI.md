@@ -24,6 +24,15 @@ sudo bash robots/ibkr-serveur/installer.sh
 
 Le script demande les identifiants paper (ils restent sur le serveur), vérifie le compte et chaque titre, puis démarre les robots.
 
+Mot de passe refusé : `sudo bash robots/ibkr-serveur/identifiants.sh`. Colle-le plutôt que de le taper : la console du serveur déforme certains caractères.
+
+## Voir ce compte dans l'app iPhone
+
+1. Crée une clé GitHub avec le seul droit « gist » : https://github.com/settings/tokens/new?scopes=gist&description=Robots%20IBKR
+2. `sudo bash robots/ibkr-serveur/app.sh`, puis colle la clé.
+
+Le compte paper est alors public, comme celui d'Alpaca, sans son numéro. L'app le montre sous « IBKR ×1,25 ».
+
 ## Levier
 
 `IBKR_LEVIER=1.25` dans `.env` (réglage du paper depuis le 2 janv. 2027) : chaque taille est calculée sur la valeur du compte multipliée par 1,25.
@@ -55,6 +64,7 @@ Le lundi vers 8h à Hong Kong (7h l'été), IBKR demande une validation sur ton 
 | Voir ce qu'ils font | `sudo docker compose logs -f robots` |
 | Les arrêter (positions gardées) | `sudo docker compose stop robots` |
 | Les relancer | `sudo docker compose start robots` |
+| Installer une nouvelle version | `cd ~/robots && git pull && cd ibkr-serveur && sudo docker compose build robots && sudo docker compose up -d robots` |
 | Vérifier le compte, sans ordre | `sudo docker compose run --rm robots python ibkr.py --verifier` |
 
 Tout vendre : dans l'application IBKR, après avoir arrêté les robots.
@@ -65,7 +75,7 @@ Tout vendre : dans l'application IBKR, après avoir arrêté les robots.
 - Jamais d'action vendue à découvert, jamais deux fois le même ordre, aucun achat d'actions au-delà de 105 % du capital (2,1 fois pour MNQ, 3,4 fois pour ZT, un plafond propre à chaque autre contrat), simulation de marge chez IBKR avant chaque achat.
 - Si IBKR ne répond pas à un ordre en 10 secondes, il est annulé.
 - Le code du serveur ne se met pas à jour tout seul : une modification du dépôt ne touche jamais l'argent réel sans une nouvelle installation.
-- Rien n'est publié : l'app iPhone ne montre que le compte paper Alpaca.
+- Rien n'est publié, sauf le compte paper si tu lances `app.sh` (voir plus bas). Un compte réel n'est jamais publié.
 
 IBKR a aussi ses propres limites de taille sur les ordres automatiques. Si un ordre est refusé pour cette raison (« precautionary settings »), tu peux les lever avec
 `IBKR_SANS_PRECAUTIONS=yes` dans `.env`. Les garde-fous ci-dessus restent, ceux d'IBKR disparaissent.

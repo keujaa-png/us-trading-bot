@@ -37,6 +37,7 @@ services:
       ALPACA_API_KEY: ${ALPACA_API_KEY}
       ALPACA_SECRET_KEY: ${ALPACA_SECRET_KEY}
       SURVEILLANCE_URL: ${SURVEILLANCE_URL:-}
+      GIST_TOKEN: ${GIST_TOKEN:-}            # app iPhone, compte paper seulement : voir app.sh
     volumes:
       - ./etat:/app/etat
 secrets:

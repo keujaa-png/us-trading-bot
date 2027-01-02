@@ -2,7 +2,7 @@
 
 SURVEILLANCE_URL (adresse gratuite de healthchecks.io) reçoit un signe de vie toutes les 5 minutes, seulement si IBKR répond.
 Plus de signe de vie (serveur éteint, connexion hebdomadaire non validée) ou erreur d'un robot : ce service envoie un e-mail.
-Rien n'est publié : ni montants, ni positions, ni ordres.
+Rien n'est publié, sauf pour l'app iPhone si GIST_TOKEN est rempli, et seulement pour un compte paper (suivi_ibkr.py).
 """
 import logging
 import os
@@ -16,9 +16,11 @@ import requests
 import bot_zone as bz
 import ibkr
 import lanceur
+import suivi_ibkr
 
 log = logging.getLogger("Serveur")
 PAS = 300               # secondes entre deux signes de vie
+APP = {"ouvert": 600, "ferme": 3600, "fait": float("-inf")}        # secondes entre deux envois à l'app, Bourse ouverte ou fermée
 
 
 def prevenir(fin: str, texte: str = ""):
@@ -54,12 +56,24 @@ def signe_de_vie() -> bool:
     return True
 
 
+def mettre_app_a_jour():
+    """Jamais pendant une séance sans marge devant le prochain rendez-vous : dormir() ne l'appelle que s'il reste plus de 2 minutes."""
+    if not os.getenv("GIST_TOKEN", "").strip():
+        return
+    ici = datetime.now(bz.NY)
+    seance = ici.weekday() < 5 and 9 * 60 + 25 <= ici.hour * 60 + ici.minute <= 16 * 60 + 20
+    if time.time() - APP["fait"] >= APP["ouvert" if seance else "ferme"] - 30:
+        APP["fait"] = time.time()
+        suivi_ibkr.publier(dict(lanceur.PROCHAIN) or None)
+
+
 def dormir(secondes: float):
     """Attend un rendez-vous en donnant signe de vie, sauf dans les 2 dernières minutes pour ne rien retarder."""
     fin = time.time() + secondes
     while (reste := fin - time.time()) > 0:
         if reste > 120:
-            signe_de_vie()
+            if signe_de_vie():
+                mettre_app_a_jour()
             reste = fin - time.time()
         time.sleep(max(0.0, min(reste, PAS if reste > PAS + 120 else reste - 110 if reste > 120 else reste)))
 
@@ -84,6 +98,7 @@ if __name__ == "__main__":
         sys.exit("serveur.py ne sert qu'à la version IBKR (COURTIER=ibkr).")
     os.environ.pop("GH_TOKEN", None)        # l'app publique ne doit jamais recevoir les données de ce compte
     logging.getLogger().addHandler(h := ParMail(logging.ERROR))
+    logging.getLogger().addHandler(suivi_ibkr.Carnet(logging.ERROR))
     log.info("Robots démarrés sur IBKR.")
     try:
         boucle()
