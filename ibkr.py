@@ -239,7 +239,7 @@ class Compte:
         capital = x("NetLiquidation")
         return SimpleNamespace(equity=str(capital * levier()), reel=capital, cash=str(x("TotalCashValue")), last_equity=str(x("PreviousDayEquityWithLoanValue", capital)), buying_power=str(2 * libre),
                                regt_buying_power=str(2 * max(min(libre, nuit), 0.0)), initial_margin=str(x("InitMarginReq")), maintenance_margin=str(x("MaintMarginReq")),
-                               multiplier="2", base=base, taux=taux, dollars=nombre(v.get(("CashBalance", "USD"))), allers_retours=v.get(("DayTradesRemaining", ""), v.get(("DayTradesRemaining", base), "?")))
+                               multiplier="2", base=base, taux=taux, dollars=nombre(v.get(("CashBalance", "USD"), x("TotalCashValue") if base == "USD" else None)), allers_retours=v.get(("DayTradesRemaining", ""), v.get(("DayTradesRemaining", base), "?")))
 
     def get_all_positions(self) -> list:
         ib = self._pret()
