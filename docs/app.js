@@ -93,7 +93,7 @@ function vRegime() {
   <p class="s mut">1x : comme détenir le S&amp;P 500 avec tout le compte.</p>
   ${v ? `<h2>Peur</h2><p class="mut">Alerte quand le VIX passe au-dessus du VIX 3 mois.</p>${jauge(Math.min(v.vix, v.vix3m) * .8, Math.max(v.vix, v.vix3m) * 1.2, [v.vix, "VIX " + nf(v.vix, 1)], [[0, v.vix3m, "color-mix(in srgb,var(--up) 45%,transparent)"], [v.vix3m, 999, "color-mix(in srgb,var(--dn) 55%,transparent)"]], [[v.vix3m, "3 mois " + nf(v.vix3m, 1)]])}` : ""}`;
 }
-const SIMU = `<p class="note">Simulation 2011-2026 avec le levier ×1,25 : <b>+64 % par an</b>, perte max <b>16,5 %</b>. En vrai, compte plutôt 35 à 50 % par an.</p>`;
+const SIMU = `<p class="note">Simulation 2011-2026 : <b>+50 % par an</b>, perte max <b>13 %</b>. En vrai, compte plutôt 30 à 40 % par an, et une perte qui peut aller vers 25 %.</p>`;
 function vAttente() {   // compte IBKR pas encore branché
   return `<h1>Compte IBKR <span class="pill">Argent fictif</span></h1><p class="rg mitigé" style="font-size:26px">Pas encore branché</p><p class="mut">Les robots publient ce compte dès qu'ils tournent sur ton serveur.</p>${SIMU}<h2>Les ${Object.keys(IBKR).length} stratégies</h2>` + Object.keys(IBKR).map(k => `<section class="card"><div class="hd"><h3><i class="key" style="background:var(--c-${k})"></i>${IBKR[k].n}</h3></div><p class="mut s">${IBKR[k].d}</p></section>`).join("");
 }
