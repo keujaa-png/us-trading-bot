@@ -66,3 +66,8 @@ Rééquilibrage 0,5 + Canada 60 % + Australie 60 % : +50,0 %/an, perte 13,1 %, S
 - Yen et franc quand VIX > VIX 3 mois : +1,8 pt sur les taux de change, mais -0,3 pt avec les vrais ETF (FXY, FXF) : rejeté.
 - Plus de gain mais plus de perte : vente de puts S&P (+3,2 pts, perte 18,2 %), convertibles (+3,0, 16,1 %). Moins bien qu'un levier x1,25 (+14 pts, 16,5 %).
 - Rejetés : crédit risqué, dette émergente, prêts bancaires, privilégiées, anges déchus, municipales, hypothécaires, TIPS, immobilier, fusions-acquisitions, argent, platine, palladium, agriculture, uranium, carbone, fonds de tendance, BTAL, couvertures de change de fin de mois, dette chinoise, ether.
+
+## Quand couper une stratégie (`edge.py`, `seuils.py`)
+
+Couper une stratégie dès que son gain sur 1 an est négatif, puis la remettre : +38,9 %/an et perte 17,8 %, contre +50,0 % et 13,1 % sans rien couper. Sur 2 ans : +43,3 %, 15,9 %. Sur 3 ans : +48,3 %, 13,1 %.
+Seuils de `sante.py` (main) : orange au 5e centile des histoires rejouées, rouge au même centile sur 3 ans avec un gain divisé par deux.
