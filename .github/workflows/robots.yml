@@ -95,7 +95,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        partie: ["backtest_rapide.py qqq", "backtest_ath.py"]
+        partie: ["backtest_autres.py SPY,IWM,DIA,SMH", "backtest_autres.py GLD,SLV,TLT,IEF", "backtest_autres.py USO,UNG,XLE,EEM,FXI,QQQ"]
     env:
       ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
       ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
