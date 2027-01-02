@@ -71,3 +71,10 @@ Rééquilibrage 0,5 + Canada 60 % + Australie 60 % : +50,0 %/an, perte 13,1 %, S
 
 Couper une stratégie dès que son gain sur 1 an est négatif, puis la remettre : +38,9 %/an et perte 17,8 %, contre +50,0 % et 13,1 % sans rien couper. Sur 2 ans : +43,3 %, 15,9 %. Sur 3 ans : +48,3 %, 13,1 %.
 Seuils de `sante.py` (main) : orange au 5e centile des histoires rejouées, rouge au même centile sur 3 ans avec un gain divisé par deux.
+
+# Matières premières en fin de cycle et stagflation (2 janv. 2027, questions de Jack)
+Scripts `commos.py`, `commos2.py`, `commos3.py`, `stag.py`, `stag2.py`. Données : ETF, AQR (contrats réels depuis 1877), Ken French, Fed de Saint-Louis.
+- 87 règles (DBC, pétrole, métaux, énergie contre S&P, 12 matières une par une) avec signaux de fin de cycle : aucune retenue. Sur contrats réels 1955-2025, « le marché attend des hausses » ne change rien (+4,6 pts/an allumé, +4,8 éteint) ; l'indice au comptant laissait croire le contraire.
+- Seule la tendance marche (+6,9 pts/an quand le panier monte sur 12 mois, +0,3 sinon), mais ajoutée au robot : +0,5 pt/an et perte max de 13,1 à 16,0 %. Dual Momentum prend déjà énergie, matériaux et or.
+- Stagflation, partie rejouable (Dual Momentum, tendance x2, or, Trésor, Trésor 2 ans ; environ un tiers du gain actuel) : 1966-82 +16,1 %/an, perte 35 % (actions +7,5 %, 48 % ; inflation 6,8 %). 1973-74 +12,1 %/an (sans or : -0,2 %). 1977-81 +7,8 %/an pour 10,0 % d'inflation. Fin de mois : -0,8 pt/an.
+- Point faible : Trésor 2 ans à taille fixe 3x en 1981 (agitation x5). Plafond à 8 % d'agitation : perte 1977-81 de 35 à 26 %, coût 0,2 pt/an sur 2011-26. Proposé à Jack, pas encore en place.
