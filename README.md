@@ -80,7 +80,8 @@ Avec IBKR, la zone et l'achat du soir passent par des contrats à terme sur le N
 `bot_taux.py` ajoute le Trésor en futures : tendance du 2 ans (ZT, 3 fois le capital, moins si les taux s'agitent : plafond de 8 % de variation annuelle) et fin de mois (UB, 30 % du capital, achat les 5 dernières séances, vente les 5 premières),
 à la place de TMF. Même règle de fin de mois sur le 10 ans canadien (CGB, 65 % du capital) et australien (XT, 43 %, ordre à 10h05 à New York).
 Il devance aussi le rééquilibrage des fonds 60/40 (Harvey, Mazzoleni et Melone, NBER 33554) : S&P 500 (MES) contre Trésor 10 ans (ZN), à demi-taille, recalculé chaque soir avant la clôture.
-Simulation 2011-2026 : +50 %/an, perte max 13,1 % (+39 % sans les fonds de pension ni l'étranger). Le signal des fonds rapporte peu depuis 2023 : compter plutôt 30 à 40 %/an. `IBKR_FUTURES=non` revient aux ETF. Jamais essayé sur un vrai compte IBKR : paper d'abord.
+Même calcul au Canada depuis le 2 janv. 2027 (choix de Jack) : S&P/TSX 60 (SXM) contre le même Trésor 10 ans. Signal tiré de New York (EWC, FXC, IEF), sans abonnement aux prix de Toronto.
+Simulation 2011-2026 : +54 %/an, perte max 12,3 % (+50 % et 13,1 % sans le Canada, +39 % sans les fonds de pension ni l'étranger). Le signal des fonds rapporte peu depuis 2023 : compter plutôt 30 à 40 %/an. `IBKR_FUTURES=non` revient aux ETF. Jamais essayé sur un vrai compte IBKR : paper d'abord.
 Tests hors ligne : `test_ibkr.py` (ETF), `test_futures.py` (contrats à terme).
 ## Les stratégies marchent-elles encore ?
 

@@ -31,7 +31,7 @@ import suivi
 
 log = logging.getLogger("Suivi")
 FICHIER = "robots-ibkr.json"
-POCHES = {**dict.fromkeys(bx.DEUX_ANS, "deux_ans"), **dict.fromkeys(bx.LONG + bx.CANADA + bx.AUSTRALIE, "mois"), **dict.fromkeys(bx.ACTIONS + bx.DIX_ANS, "fonds")}
+POCHES = {**dict.fromkeys(bx.DEUX_ANS, "deux_ans"), **dict.fromkeys(bx.LONG + bx.CANADA + bx.AUSTRALIE, "mois"), **dict.fromkeys(bx.ACTIONS + bx.TORONTO + bx.DIX_ANS, "fonds")}
 NOMS = ("zone", "soir", "protection", "deux_ans", "mois", "fonds")
 ERREURS = []                # (heure, texte) des erreurs depuis le démarrage du serveur
 _gist = None                # numéro du gist, trouvé au premier envoi
@@ -150,7 +150,7 @@ def etat(prochain=None) -> dict:
     vix = suivi.essayer("VIX", lambda: bp.indices(maintenant, controle_age=False), None)
     clotures = suivi.essayer("Clôtures", lambda: bot_base.fetch_closes(dc), None)
     part = suivi.essayer("Protection", lambda: bp.part_selon(clotures["SPY"]) if vix and vix[0] > vix[1] else 0.0, None)
-    beta = {**dict.fromkeys(("BIL", "IEF", "GLD", bp.SYMBOLE, *POCHES), 0), "SSO": 2, "QLD": 2, "MNQ": 1, "MES": 1}
+    beta = {**dict.fromkeys(("BIL", "IEF", "GLD", bp.SYMBOLE, *POCHES), 0), "SSO": 2, "QLD": 2, "MNQ": 1, "MES": 1, "SXM": 1}
 
     def ligne(p):
         nom, cote = ibkr.racine(p.symbol)

@@ -5,11 +5,11 @@ Les robots, avec les mêmes règles que sur Alpaca, plus les contrats à terme (
 ## Ce qu'il faut
 
 1. **Un compte IBKR réservé aux robots**, sur marge, vide au départ. Portail client → icône utilisateur → Settings → Open an Additional Account.
-   Les robots se règlent sur la valeur totale du compte et ferment toutes les positions sur le Nasdaq (QQQ, TQQQ, SQQQ, MNQ) et sur les contrats ZT, UB, MWN, ZN, CGB, XT et MES qu'ils y trouvent : ne le partage pas.
+   Les robots se règlent sur la valeur totale du compte et ferment toutes les positions sur le Nasdaq (QQQ, TQQQ, SQQQ, MNQ) et sur les contrats ZT, UB, MWN, ZN, CGB, XT, MES et SXM qu'ils y trouvent : ne le partage pas.
 2. **Un second identifiant, créé sur ce compte** (Settings → Users & Access Rights), avec le droit de trader mais pas celui de retirer de l'argent.
    IBKR n'accepte qu'une session par identifiant : avec le tien, ouvrir l'application IBKR couperait les robots.
 3. **Les autorisations** de trading (Settings → Trading Permissions) : actions US, et « Complex or Leveraged Exchange Traded Products » pour SSO, QLD et VIXY, et « Futures » pour les États-Unis
-   (MNQ et MES au CME ; ZT, UB, MWN et ZN au CBOT), le Canada (CGB à Montréal) et l'Australie (XT à Sydney). Le compte paper reprend les autorisations du compte réel. Sans les futures, écris `IBKR_FUTURES=non` dans `.env`. Sans le Canada ou l'Australie, `IBKR_SANS=CGB,XT`.
+   (MNQ et MES au CME ; ZT, UB, MWN et ZN au CBOT), le Canada (CGB et SXM à Montréal) et l'Australie (XT à Sydney). Le compte paper reprend les autorisations du compte réel. Sans les futures, écris `IBKR_FUTURES=non` dans `.env`. Sans le Canada ou l'Australie, `IBKR_SANS=CGB,SXM,XT`.
    Avec moins de 500 000 $ environ, les contrats sur obligations sont trop gros pour suivre les tailles prévues.
 4. **Des dollars** sur le compte. Si tu verses des HKD, convertis-les, sinon IBKR te prête des dollars avec intérêts.
 5. **Un serveur** Ubuntu 24.04 avec 4 Go de mémoire, allumé en permanence.

@@ -27,7 +27,7 @@ LIMITES = {
                "soir": {"an": -0.067, "perte": 0.114, "coupe": 0.20}, "protection": {"perte": 0.166}, "tresor": {"an": -0.024, "perte": 0.046, "coupe": 0.086}},
     "ibkr": {"robot": {"an": 0.12, "perte": 0.17, "coupe": 0.25}, "base": {"an": -0.069, "perte": 0.22, "coupe": 0.384}, "zone": {"an": -0.053, "perte": 0.153, "coupe": 0.286},
              "soir": {"an": -0.066, "perte": 0.115, "coupe": 0.20}, "protection": {"perte": 0.17}, "deux_ans": {"an": -0.034, "perte": 0.066, "coupe": 0.113},
-             "mois": {"an": -0.047, "perte": 0.103, "coupe": 0.183}, "fonds": {"an": -0.016, "perte": 0.047, "coupe": 0.083}}}
+             "mois": {"an": -0.047, "perte": 0.103, "coupe": 0.183}, "fonds": {"an": -0.018, "perte": 0.08, "coupe": 0.137}}}
 _rejeu = {}
 
 

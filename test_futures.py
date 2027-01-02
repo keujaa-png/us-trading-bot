@@ -19,13 +19,14 @@ import ibkr
 import lanceur
 from ib_async import IB, CommissionReport, Contract, Execution, Fill, OrderState, OrderStatus as Etat, PortfolioItem, Position, Trade
 from alpaca.trading.enums import OrderSide, OrderStatus, QueryOrderStatus
+from alpaca.data.enums import DataFeed
 from alpaca.trading.requests import GetOrdersRequest
 
 NY, H = bz.NY, tz.Horloge
-NIV = {"ZT": 101.5, "UB": 104.0, "MWN": 104.0, "ZN": 104.9, "CGB": 115.0, "XT": 95.2, "MES": 7300.0}
-MARGE = {"MNQ": .08, "ZT": .007, "UB": .05, "MWN": .05, "ZN": .02, "CGB": .03, "XT": .03, "MES": .07}
-ti.FIXES.update(SHY=80.9, TLT=77.8, BIL=91.0, IEF=89.6, SPY=723.0, FXC=67.56, FXA=64.21)
-CHANGE = {"CGB": .6914, "XT": .6478}
+NIV = {"ZT": 101.5, "UB": 104.0, "MWN": 104.0, "ZN": 104.9, "CGB": 115.0, "XT": 95.2, "MES": 7300.0, "SXM": 2090.0}
+MARGE = {"MNQ": .08, "ZT": .007, "UB": .05, "MWN": .05, "ZN": .02, "CGB": .03, "XT": .03, "MES": .07, "SXM": .09}
+ti.FIXES.update(SHY=80.9, TLT=77.8, BIL=91.0, IEF=89.6, SPY=723.0, FXC=67.56, FXA=64.21, EWC=57.17)
+CHANGE = {"CGB": .6914, "SXM": .6914, "XT": .6478}
 POINTS = {k: v[1] for k, v in ibkr.FUTURES.items()}
 val = lambda n, px: ibkr.montant_local(n, px) * CHANGE.get(n, 1.0)      # valeur d'un contrat en dollars
 
@@ -102,13 +103,13 @@ vrai_dt = lanceur.datetime
 def prix(pente, titres=("SHY", "BIL")):
     """SHY qui bat BIL (pente > 0) ou non ; SPY et IEF au hasard, jusqu'au jour du test."""
     i = pd.bdate_range(end="2026-07-31", periods=900); t = np.arange(900); g = np.random.default_rng(5)
-    d = pd.DataFrame({"SHY": 80 * np.exp(pente * t), "BIL": 91.0, "SPY": 500 * np.cumprod(1 + g.normal(.0004, .011, 900)), "IEF": 90 * np.cumprod(1 + g.normal(0, .004, 900))}, index=i)[list(titres)]
+    d = pd.DataFrame({"SHY": 80 * np.exp(pente * t), "BIL": 91.0, "SPY": 500 * np.cumprod(1 + g.normal(.0004, .011, 900)), "IEF": 90 * np.cumprod(1 + g.normal(0, .004, 900)), "actions": 80 * np.cumprod(1 + g.normal(.0003, .010, 900))}, index=i)[list(titres)]
     return d[d.index <= pd.Timestamp(H.t.astimezone(NY).date())]
 
 
 def etude(d):
     """Poids du S&P pour la séance suivante, calculé comme dans l'étude (science.py), sans reprendre le code du robot."""
-    r1, r2 = (d[c].pct_change().fillna(0).to_numpy() for c in ("SPY", "IEF")); n = len(d); mo = pd.Series(d.index.to_period("M"), d.index).to_numpy(); S1 = np.zeros(n)
+    r1, r2 = (d[c].pct_change().fillna(0).to_numpy() for c in d.columns); n = len(d); mo = pd.Series(d.index.to_period("M"), d.index).to_numpy(); S1 = np.zeros(n)
     for dl in [k / 1000 for k in range(26)]:
         w = .6
         for t in range(n):
@@ -132,7 +133,7 @@ if __name__ == "__main__":
     for k in range(900):
         j = date(2027, 1, 1) + timedelta(days=k)
         for n in ibkr.FUTURES:
-            e = ibkr.echeance(n, j); a, m = int(e[:4]), int(e[4:]); f = date(a, m, 15) if n == "XT" else date(a, m, 1) if n not in ("MNQ", "MES") else date(a, m, 1) + timedelta(days=(4 - date(a, m, 1).weekday()) % 7 + 14); assert m % 3 == 0 and ibkr.FUTURES[n][5] < (f - j).days <= 110, (n, j, e)
+            e = ibkr.echeance(n, j); a, m = int(e[:4]), int(e[4:]); f = date(a, m, 15) if n == "XT" else date(a, m, 1) if n not in ("MNQ", "MES", "SXM") else date(a, m, 1) + timedelta(days=(4 - date(a, m, 1).weekday()) % 7 + 14); assert m % 3 == 0 and ibkr.FUTURES[n][5] < (f - j).days <= 110, (n, j, e)
     assert ibkr.echeance("MNQ", date(2027, 3, 11)) == "202703" and ibkr.echeance("MNQ", date(2027, 3, 12)) == "202706" and ibkr.echeance("ZT", date(2027, 2, 22)) == "202706"; print("ok échéances sur 900 jours")
 
     # un contrat acheté, un contrat vendu : sens, montant, marge, clôture limitée à ce qui est détenu
@@ -179,23 +180,43 @@ if __name__ == "__main__":
     H.t = datetime(2026, 7, 31, 16, tzinfo=NY); q = prix(0, ("SPY", "IEF")); ref_ = etude(q); cal_ = [x.date() for x in q.index] + [x.date() for x in pd.bdate_range("2026-08-03", "2026-10-30")]; ecarts = []
     for k in range(700, len(q) - 24): j = q.index[k].date(); ecarts.append(abs(bx.poids_fonds(q, j, [x for x in cal_ if j.replace(day=1) <= x <= j + timedelta(days=62)]) - ref_.iloc[k + 1]))
     assert max(ecarts) < 1e-3 and ref_.abs().max() > .3, max(ecarts); print(f"ok fonds de pension : même poids que l'étude sur {len(ecarts)} jours (écart max {max(ecarts):.5f})")
+    # Canada : prix d'EWC ramenés en dollars canadiens, dernier prix d'il y a un quart d'heure, FXC muet toléré, EWC muet refusé
+    jj = pd.bdate_range("2023-07-03", "2026-07-30"); g = np.random.default_rng(9); base = pd.DataFrame({"EWC": 40 * np.cumprod(1 + g.normal(0, .01, len(jj))), "FXC": 70 * np.cumprod(1 + g.normal(0, .004, len(jj))), "IEF": 90 * np.cumprod(1 + g.normal(0, .004, len(jj)))}, index=jj.tz_localize(NY)); muets = set()
+    class FauxPrix:
+        def get_stock_bars(self, r):
+            assert r.feed == DataFeed.SIP and (r.timeframe.unit_value.value == "Day" or r.end.replace(tzinfo=timezone.utc) <= H.t.astimezone(timezone.utc) - timedelta(minutes=15))
+            if r.timeframe.unit_value.value == "Day": x = base
+            else: m_ = pd.date_range("2026-07-31 15:00", "2026-07-31 15:42", freq="min", tz=NY); x = pd.DataFrame({"EWC": 50.0, "FXC": 69.0, "IEF": 91.0}, index=m_); x.iloc[-1] = [51.0, 68.0, 92.0]
+            x = x.drop(columns=[c_ for c_ in muets if r.timeframe.unit_value.value != "Day"]); x.index = x.index.tz_convert("UTC"); return types.SimpleNamespace(df=x.stack().swaplevel().sort_index().rename("close").to_frame())
+    vraie_date, bx.datetime = bx.datetime, tz.FauxDatetime; H.t = datetime(2026, 7, 31, 15, 58, tzinfo=NY)
+    q = bx.canada(FauxPrix()); assert list(q.columns) == ["actions", "IEF"] and q.index[-1] == pd.Timestamp("2026-07-31") and abs(q.actions.iloc[-1] - 51 / 68) < 1e-9 and q.IEF.iloc[-1] == 92 and len(q) == len(jj) + 1 and abs(q.actions.iloc[5] - base.EWC.iloc[5] / base.FXC.iloc[5]) < 1e-12
+    muets.add("FXC"); q = bx.canada(FauxPrix()); assert abs(q.actions.iloc[-1] - 51 / base.FXC.iloc[-1]) < 1e-9; muets.add("EWC"); q = bx.canada(FauxPrix()); assert q.index[-1] == pd.Timestamp("2026-07-30"); ti.refuse(lambda: bx.poids_fonds(q, date(2026, 7, 31), cal_), "dernier le 30/07/2026"); bx.datetime = vraie_date; print("ok prix du Canada tirés de New York, rien décidé sans cours du jour")
     # deux mois avec tout : zone, soir, 2 ans, fin de mois ; aucune alerte, positions justes chaque soir
-    lanceur.TAUX_ACTIF = True; c, ib = installer(d); pente = [-.0001]; bx.clotures = lambda dc, titres=("SHY", "BIL"), jours=460: prix(pente[0], titres); lanceur.ALERTES.lignes.clear(); logging.disable(logging.NOTSET); [h.setLevel(100) for h in logging.getLogger().handlers if h is not lanceur.ALERTES]; logging.getLogger().addHandler(lanceur.ALERTES)
+    lanceur.TAUX_ACTIF = True; c, ib = installer(d); pente = [-.0001]; bx.clotures = lambda dc, titres=("SHY", "BIL"), jours=460: prix(pente[0], titres); bx.canada = lambda dc, jours=1100: prix(0, ("actions", "IEF")); lanceur.ALERTES.lignes.clear(); logging.disable(logging.NOTSET); [h.setLevel(100) for h in logging.getLogger().handlers if h is not lanceur.ALERTES]; logging.getLogger().addHandler(lanceur.ALERTES)
     ib.dollars -= 0; ib.pos = {"BIL": int(1e6 / ti.FIXES["BIL"])}; ib.dollars = 1e6 - ib.pos["BIL"] * ti.FIXES["BIL"]; c.journal = None; os.makedirs(ti.DOSSIER, exist_ok=True); H.t = midi; ib.pos, garde = {}, ib.pos; c.get_account(); ib.pos = garde
     lu = lambda n: sum(q for (a, _), (q, _) in ib.fut.items() if a == n); w = [x.date() for x in pd.bdate_range(j0.replace(day=1), jours[-1] + timedelta(days=70))]; vus = []; alertes = []; vf = []
     for j in jours:
         if j == jours[25]: pente[0] = .0001
         tz.journee(j); alertes += lanceur.ALERTES.lignes; e = np.sign(bx.expo_mois(j, [x for x in w if x >= j.replace(day=1)])); assert np.sign(lu("UB")) == e and abs(lu("UB")) in (0, 3), (j, ib.fut); vus.append(lu("ZT")); assert len({k[0] for k in ib.fut}) == len(ib.fut)
-        assert np.sign(lu("CGB")) == np.sign(lu("XT")) == e and (not e or abs(abs(lu("CGB")) - .65 * ib.capital() / val("CGB", 115)) < 1.6 and abs(abs(lu("XT")) - .43 * ib.capital() / val("XT", 95.2)) < 1.6), (j, ib.fut, ib.capital()); wf = bx.poids_fonds(prix(0, ("SPY", "IEF")), j, [x for x in w if x >= j.replace(day=1)]); vf.append((lu("MES") * 36500 / ib.capital(), lu("ZN") * 104900 / ib.capital(), wf))
+        assert np.sign(lu("CGB")) == np.sign(lu("XT")) == e and (not e or abs(abs(lu("CGB")) - .65 * ib.capital() / val("CGB", 115)) < 1.6 and abs(abs(lu("XT")) - .43 * ib.capital() / val("XT", 95.2)) < 1.6), (j, ib.fut, ib.capital()); wf = bx.poids_fonds(prix(0, ("SPY", "IEF")), j, [x for x in w if x >= j.replace(day=1)]); wc = bx.poids_fonds(prix(0, ("actions", "IEF")), j, [x for x in w if x >= j.replace(day=1)]); vf.append((lu("MES") * 36500 / ib.capital(), lu("ZN") * 104900 / ib.capital(), wf, lu("SXM") * val("SXM", 2090) / ib.capital(), wc))
     assert not alertes, alertes[:3]
     assert set(np.sign(vus)) == {-1, 1} and min(vus) == -15 and max(vus) >= 14, vus; ech = {m for t in ib.envoyes if t.contract.symbol == "ZT" for m in [t.contract.lastTradeDateOrContractMonth[:6]]}; assert ech == {"202606", "202609"}, ech; print(f"ok {len(jours)} séances avec les cinq stratégies : 2 ans {vus[0]:+d} puis {vus[-1]:+d} contrats, échéances {' et '.join(sorted(ech))}, aucune alerte"); print("  ", bx.rapport())
-    a = np.array(vf); assert np.abs(a[:, 0] - a[:, 2]).max() < .08 and np.abs(a[:, 1] + 1.25 * a[:, 2]).max() < .10 and len(set(np.sign(a[:, 0]))) >= 2, a; heures = {t.order.orderRef.split("-")[2]: f.execution.time.astimezone(NY).strftime("%H:%M") for t in ib.envoyes if t.order.orderRef.startswith("taux") for f in t.fills}; assert heures["XT+"] == heures["XT"] == "10:05" if "XT" in heures else heures["XT+"] == "10:05", heures; print(f"ok fonds de pension suivi au contrat près (S&P de {a[:, 0].min():+.0%} à {a[:, 0].max():+.0%}), Canada 8 contrats, Australie 6 à 10h05")
+    a = np.array(vf); assert np.abs(a[:, 0] - a[:, 2]).max() < .08 and np.abs(a[:, 1] + 1.25 * (a[:, 2] + a[:, 3])).max() < .10 and np.abs(a[:, 3] - a[:, 4]).max() < .08 and len(set(np.sign(a[:, 0]))) >= 2 and len(set(np.sign(a[:, 3]))) >= 2, a; heures = {t.order.orderRef.split("-")[2]: f.execution.time.astimezone(NY).strftime("%H:%M") for t in ib.envoyes if t.order.orderRef.startswith("taux") for f in t.fills}; assert heures["XT+"] == heures["XT"] == "10:05" if "XT" in heures else heures["XT+"] == "10:05", heures; print(f"ok fonds de pension suivi au contrat près (S&P de {a[:, 0].min():+.0%} à {a[:, 0].max():+.0%}, Toronto de {a[:, 3].min():+.0%} à {a[:, 3].max():+.0%}, Trésor en face des deux), Canada 8 contrats, Australie 6 à 10h05")
     # petit compte : contrat dix fois plus petit, ou rien ; refus ; double passage
     fermer = lambda j: datetime(j.year, j.month, j.day, 15, 58, 45, tzinfo=NY); k = next(x for x in jours if bx.expo_mois(x, [y for y in w if y >= x.replace(day=1)]) > 0)
     for cap, att in ((1e6, {"UB": 3}), (1e5, {"MWN": 3}), (1e4, {})):
         c, ib = installer(d, capital=cap); H.t = fermer(k); bx.agir(); q = {n: a for (n, _), (a, _) in ib.fut.items() if n in ("UB", "MWN")}; assert q == att, (cap, ib.fut); n = len(ib.envoyes); bx.agir(); assert len(ib.envoyes) == n
     c, ib = installer(d); H.t = fermer(k); ib.interdits["UB"] = "No trading permission"; lanceur.ALERTES.lignes.clear(); bx.agir(); assert len(lanceur.ALERTES.lignes) == 1 and lu("ZT") == 15 and lu("CGB") == 8; print("ok petit compte en MWN, refus signalé, un seul ordre par passage")
     vrai = bx.clotures; bx.clotures = lambda dc, titres=("SHY", "BIL"), jours=460: prix(.0001, titres).iloc[-100:]; c, ib = installer(d); H.t = fermer(k); ib.fut = {("ZT", ibkr.echeance("ZT", k)): [-15, 101.5]}; c.journal = None; ib.fut, garde = {}, ib.fut; c.get_account(); ib.fut = garde; bx.agir(); assert lu("ZT") == -15 and lu("UB") == 3 and lu("CGB") == 8 and not lu("MES"); bx.clotures = vrai; print("ok prix illisibles : le 2 ans ne change pas, le reste passe")
+    # Canada illisible, fermé ou coupé : la couverture ne suit que ce qui est détenu, le reste passe
+    bon = bx.canada; k2 = next(x for x, y in zip(jours, vf) if abs(y[4]) > .1)
+    for panne in ("prix", "fermé", "coupé"):
+        c, ib = installer(d); H.t = fermer(k2); lanceur.ALERTES.lignes.clear()
+        if panne == "prix": bx.canada = lambda dc, jours=1100: bon(dc).iloc[:-1]
+        elif panne == "fermé": ib.fermes = {"SXM", "CGB"}
+        else: bx.SANS.add("SXM")
+        bx.agir(); bx.canada = bon; bx.SANS.clear(); wf = bx.poids_fonds(prix(0, ("SPY", "IEF")), k2, [x for x in w if x >= k2.replace(day=1)]); assert not lu("SXM") and lu("MES") and abs(lu("ZN") * 104900 / 1e6 + 1.25 * wf) < .06 and any("Canada" in x or "SXM" in x for x in lanceur.ALERTES.lignes) == (panne != "coupé"), (panne, ib.fut, lanceur.ALERTES.lignes)
+    c, ib = installer(d); H.t = fermer(k2); c.get_account(); ib.fut = {("SXM", ibkr.echeance("SXM", k2)): [4, 2090.0]}; bx.canada = lambda dc, jours=1100: bon(dc).iloc[:-1]; bx.agir(); bx.canada = bon; assert lu("SXM") == 4 and abs(lu("ZN") * 104900 / ib.capital() + 1.25 * (wf + 4 * val("SXM", 2090) / ib.capital())) < .06, ib.fut; print("ok Canada illisible, fermé ou coupé : position inchangée et couverture juste")
     # Montréal fermé : l'ordre est retiré, signalé, et repasse le lendemain ; contrat coupé par IBKR_SANS
     c, ib = installer(d); H.t = fermer(k); ib.fermes = {"CGB"}; lanceur.ALERTES.lignes.clear(); bx.agir(); assert not lu("CGB") and [t.orderStatus.status for t in ib.envoyes if t.contract.symbol == "CGB"] == ["Cancelled"] and len(lanceur.ALERTES.lignes) == 1 and "retiré" in lanceur.ALERTES.lignes[0], lanceur.ALERTES.lignes
     ib.fermes = set(); H.t = fermer(jours[jours.index(k) + 1]); bx.agir(); assert lu("CGB") == 8; print("ok marché canadien fermé : ordre retiré, repassé le lendemain")

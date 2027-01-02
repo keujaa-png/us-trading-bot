@@ -1,4 +1,4 @@
-"""Stratégies en futures, chez IBKR seulement (choix de Jack, 2 janv. 2027). Quatre règles indépendantes, sur des contrats différents.
+"""Stratégies en futures, chez IBKR seulement (choix de Jack, 2 janv. 2027). Cinq règles indépendantes.
 
 1. Tendance du 2 ans (ZT) : 3 fois le capital, à l'achat si le 2 ans (SHY) a battu l'argent placé à court terme (BIL) sur 9 et 12 mois,
    à la vente s'il a fait moins bien sur les deux, rien si les deux ne sont pas d'accord. Décidé à la dernière clôture du mois.
@@ -8,6 +8,8 @@
 3. Fin de mois, obligations à 10 ans du Canada (CGB) et d'Australie (XT) : même règle, 65 % et 43 % du capital (tailles calées sur les ETF de l'étude).
 4. Devancer les fonds de pension (Harvey, Mazzoleni et Melone, 2025) : S&P 500 (MES) contre Trésor à 10 ans (ZN). Un fonds 60/40 dont les actions ont trop monté
    va en vendre et acheter des obligations : on le fait avant lui. Moyenne de deux signaux (écart au-delà d'un seuil, rendez-vous de fin de mois), à demi-taille, revue chaque jour.
+5. Le même calcul au Canada (choix de Jack, 2 janv. 2027) : indice S&P/TSX 60 (SXM) contre Trésor à 10 ans (ZN, ajouté à celui de la règle 4 ; CGB sert déjà à la règle 3).
+   Signal tiré d'ETF de New York, sans abonnement aux prix de Toronto : EWC ramené en dollars canadiens par FXC, et IEF.
 
 Tout se recalcule chaque jour à partir du calendrier et des prix : rien à sauvegarder, un passage manqué est rattrapé le lendemain.
 Les contrats changent d'échéance tout seuls avant la livraison. IBKR_SANS=CGB,XT coupe les contrats cités.
@@ -43,9 +45,9 @@ ECHELLE, PLAFOND = 0.015, 3.0
 TAILLE_FONDS = 0.5
 ZN_POUR_IEF = 1.25      # le contrat ZN bouge de 0,80 quand IEF, l'ETF de l'étude, bouge de 1
 SANS = {x.strip().upper() for x in os.getenv("IBKR_SANS", "").split(",") if x.strip()}
-DEUX_ANS, LONG, CANADA, AUSTRALIE, ACTIONS, DIX_ANS = ("ZT",), ("UB", "MWN"), ("CGB",), ("XT",), ("MES",), ("ZN",)
-NOMS = {"ZT": "Trésor 2 ans", "UB": "Trésor 30 ans", "MWN": "Trésor 30 ans", "CGB": "Canada 10 ans", "XT": "Australie 10 ans", "MES": "S&P 500", "ZN": "Trésor 10 ans"}
-TITRES = tuple(x + s for x in DEUX_ANS + LONG + CANADA + AUSTRALIE + ACTIONS + DIX_ANS if x not in SANS for s in "+-")
+DEUX_ANS, LONG, CANADA, AUSTRALIE, ACTIONS, TORONTO, DIX_ANS = ("ZT",), ("UB", "MWN"), ("CGB",), ("XT",), ("MES",), ("SXM",), ("ZN",)
+NOMS = {"ZT": "Trésor 2 ans", "UB": "Trésor 30 ans", "MWN": "Trésor 30 ans", "CGB": "Canada 10 ans", "XT": "Australie 10 ans", "MES": "S&P 500", "SXM": "Bourse de Toronto", "ZN": "Trésor 10 ans"}
+TITRES = tuple(x + s for x in DEUX_ANS + LONG + CANADA + AUSTRALIE + ACTIONS + TORONTO + DIX_ANS if x not in SANS for s in "+-")
 log = logging.getLogger("Taux")
 
 
@@ -79,8 +81,24 @@ def clotures(dc, titres=("SHY", "BIL"), jours: int = 460) -> pd.DataFrame:
     return d[titres].sort_index().dropna()
 
 
+def canada(dc, jours: int = 1100) -> pd.DataFrame:
+    """Actions canadiennes en dollars canadiens (EWC / FXC) et IEF. Flux complet : FXC s'échange trop peu sur IEX. Le dernier prix a un quart d'heure, le même pour les trois."""
+    now, titres = datetime.now(timezone.utc), ["EWC", "FXC", "IEF"]
+    lire = lambda pas, debut, fin: dc.get_stock_bars(StockBarsRequest(symbol_or_symbols=titres, timeframe=pas, start=debut, end=fin, adjustment=Adjustment.ALL, feed=DataFeed.SIP)).df["close"].unstack(level=0)
+    d = lire(TimeFrame.Day, now - timedelta(days=jours), now.replace(hour=0, minute=0, second=0, microsecond=0))
+    d.index = pd.DatetimeIndex(d.index).tz_convert(bz.NY).normalize().tz_localize(None)
+    m = lire(TimeFrame.Minute, now - timedelta(hours=6), now - timedelta(minutes=16)).reindex(columns=titres)
+    jour = pd.Timestamp(bz.datetime.now(bz.NY).date())
+    m = m[pd.DatetimeIndex(m.index).tz_convert(bz.NY).normalize().tz_localize(None) == jour]
+    d = d[d.index < jour]
+    if len(m) and m[["EWC", "IEF"]].notna().any().all():      # sinon la dernière clôture reste celle d'hier, et `poids_fonds` refuse de décider
+        d.loc[jour] = m.ffill().iloc[-1]
+    d = d.sort_index().ffill(limit=2).dropna()
+    return pd.DataFrame({"actions": d.EWC / d.FXC, "IEF": d.IEF})
+
+
 def poids_fonds(d: pd.DataFrame, jour, seances: list) -> float:
-    """Exposition au S&P 500 voulue après la clôture de ce jour (l'inverse en Trésor à 10 ans). `d` : SPY et IEF, dividendes compris, sur 2 ans au moins."""
+    """Exposition en actions voulue après la clôture de ce jour (l'inverse en Trésor à 10 ans). `d` : actions puis obligations, dividendes compris, sur 2 ans au moins."""
     d = d[d.index <= pd.Timestamp(jour)]
     if len(d) < 400 or d.index[-1] != pd.Timestamp(jour):
         raise ValueError(f"{len(d)} jours de prix, dernier le {d.index[-1]:%d/%m/%Y}" if len(d) else "aucun prix")
@@ -175,6 +193,11 @@ def aligner(tc, contrats: tuple, expo: float, capital: float, jour, retailler: b
     ordre(tc, t, n, jour, "ouvrir")
 
 
+def tenu(tc, contrats: tuple) -> float:
+    """Montant détenu sur ces contrats, en dollars, négatif à la vente."""
+    return sum(float(p.market_value) * (1 if p.symbol[-1] == "+" else -1) for p in tc.get_all_positions() if p.symbol[:-1] in contrats)
+
+
 def preparer():
     """(tc, dc, jour, séances) si la Bourse est ouverte et le calendrier lisible, sinon None."""
     tc, dc = bz.clients()
@@ -206,9 +229,15 @@ def agir(prevu=None):
 
     def fonds():
         w = poids_fonds(clotures(dc, ("SPY", "IEF"), 1100), jour, seances)
-        log.info(f"Fonds de pension : S&P 500 {w:+.0%}, Trésor 10 ans {-w * ZN_POUR_IEF:+.0%}")
         aligner(tc, ACTIONS, w, capital, jour, retailler=True)
-        aligner(tc, DIX_ANS, -w * ZN_POUR_IEF, capital, jour, retailler=True)
+        sans_casse("Fonds de pension au Canada", toronto)
+        ca = tenu(tc, TORONTO) / capital        # on couvre ce qu'on détient vraiment : Montréal peut être fermé, ou l'ordre refusé
+        log.info(f"Fonds de pension : S&P 500 {w:+.0%}, Bourse de Toronto {ca:+.0%}, Trésor 10 ans {-(w + ca) * ZN_POUR_IEF:+.0%}")
+        aligner(tc, DIX_ANS, -(w + ca) * ZN_POUR_IEF, capital, jour, retailler=True)
+
+    def toronto():
+        if not set(TORONTO) & SANS:
+            aligner(tc, TORONTO, poids_fonds(canada(dc), jour, seances), capital, jour, retailler=True)
 
     def deux_ans():
         s = signal_2ans(clotures(dc), jour, dernier)
@@ -237,7 +266,7 @@ def anomalies(tc, jour, part: dict) -> list:
         if tenu and (not e or set(k[-1] for k in tenu) != {"+" if e > 0 else "-"}):
             r.append(f"Fin de mois : position {', '.join(tenu)} anormale après la clôture.")
     for c, maxi in ((DEUX_ANS, 1.25 * EXPO_2ANS), (LONG, 2 * EXPO_MOIS), (CANADA, 1.6 * EXPO_CANADA), (AUSTRALIE, 1.6 * EXPO_AUSTRALIE),
-                    (ACTIONS, 1.2 * PLAFOND * TAILLE_FONDS), (DIX_ANS, 1.2 * PLAFOND * TAILLE_FONDS * ZN_POUR_IEF)):
+                    (ACTIONS, 1.2 * PLAFOND * TAILLE_FONDS), (TORONTO, 1.2 * PLAFOND * TAILLE_FONDS), (DIX_ANS, 2.4 * PLAFOND * TAILLE_FONDS * ZN_POUR_IEF)):
         t = {k: v for k, v in part.items() if k[:-1] in c}
         if len(t) > 1 or sum(t.values()) > maxi:
             r.append("Trop de contrats : " + ", ".join(f"{k} {v:.0%} du compte" for k, v in t.items()) + ".")
@@ -250,7 +279,7 @@ def rapport() -> str:
     if not o:
         return "Futures (obligations et fonds de pension) : pas encore d'ordre."
     pos, txt = {p.symbol: p for p in tc.get_all_positions()}, []
-    for nom, contrats in (("Trésor 2 ans", DEUX_ANS), ("fin de mois", LONG + CANADA + AUSTRALIE), ("fonds de pension", ACTIONS + DIX_ANS)):
+    for nom, contrats in (("Trésor 2 ans", DEUX_ANS), ("fin de mois", LONG + CANADA + AUSTRALIE), ("fonds de pension", ACTIONS + TORONTO + DIX_ANS)):
         gain = 0.0
         for c in contrats:
             for s, cote in (("+", 1), ("-", -1)):
@@ -268,6 +297,10 @@ def verifier():
     log.info(f"Fin de mois : exposition voulue {expo_mois(jour, seances):+.0%} du capital en Trésor 30 ans.")
     log.info(f"Trésor 2 ans : {EXPO_2ANS * signal_2ans(clotures(dc), jour, place(jour, seances)[1] == 0):+.2f}x le capital.")
     log.info(f"Fonds de pension : S&P 500 {poids_fonds(clotures(dc, ('SPY', 'IEF'), 1100), jour, seances):+.0%} du capital.")
+    if not set(TORONTO) & SANS:
+        t, d = TORONTO[0] + "+", canada(dc)
+        fin = d.index[-1].date()                # un jour sans Bourse : le poids de la dernière séance
+        log.info(f"Fonds de pension, Canada : Bourse de Toronto {poids_fonds(d, fin, calendrier(tc, fin)):+.0%} du capital le {fin:%d/%m}, {tc.valeur(t):,.0f} $ par contrat {t[:-1]}.")
     for c, e in ((DEUX_ANS, EXPO_2ANS), (LONG, EXPO_MOIS), (CANADA, EXPO_CANADA), (AUSTRALIE, EXPO_AUSTRALIE)):
         if c[0] in SANS:
             continue

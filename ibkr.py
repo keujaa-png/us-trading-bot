@@ -39,9 +39,9 @@ ORDRE_MAX = 1.05            # aucun achat ne dépasse 105 % du capital, quoi que
 # Contrats à terme. Un robot en voit deux « titres » : « MNQ+ » (contrats achetés) et « MNQ- » (contrats vendus), toujours en quantité positive ; acheter « MNQ- », c'est vendre le contrat.
 # bourse, montant par point, ETF qui suit le même marché et rapport de prix de secours, ordre maximal en fois le capital, jours d'avance pour passer à l'échéance suivante
 FUTURES = {"MNQ": ("CME", 2, "QQQ", 41.5, 2.1, 7), "ZT": ("CBOT", 2000, "SHY", 1.256, 3.4, 7), "UB": ("CBOT", 1000, "TLT", 1.344, 0.7, 12), "MWN": ("CBOT", 100, "TLT", 1.344, 0.7, 12),
-           "MES": ("CME", 5, "SPY", 10.11, 1.7, 7), "ZN": ("CBOT", 1000, "IEF", 1.17, 2.1, 7), "CGB": ("CDE", 1000, "IEF", 1.288, 0.9, 12), "XT": ("SNFE", 1000, "IEF", 1.062, 0.7, 8)}
-DEVISES = {"CGB": ("CAD", "FXC", 0.010234), "XT": ("AUD", "FXA", 0.010089)}      # devise, ETF qui la suit, valeur d'une unité de la devise pour 1 $ d'ETF
-TROISIEME_VENDREDI = ("MNQ", "MES")
+           "MES": ("CME", 5, "SPY", 10.11, 1.7, 7), "SXM": ("CDE", 50, "EWC", 36.55, 1.7, 7), "ZN": ("CBOT", 1000, "IEF", 1.17, 2.1, 7), "CGB": ("CDE", 1000, "IEF", 1.288, 0.9, 12), "XT": ("SNFE", 1000, "IEF", 1.062, 0.7, 8)}
+DEVISES = {"CGB": ("CAD", "FXC", 0.010234), "SXM": ("CAD", "FXC", 0.010234), "XT": ("AUD", "FXA", 0.010089)}      # devise, ETF qui la suit, valeur d'une unité de la devise pour 1 $ d'ETF
+TROISIEME_VENDREDI = ("MNQ", "MES", "SXM")
 LEVIER_MAX = 1.5
 
 
