@@ -76,11 +76,22 @@ def achat(fermeture):
     log.info(f"{bz.SYMBOLE} {prix:.2f}, à {p:.0%} de l'amplitude du jour (achat sous {SEUIL:.0%})")
     if p >= SEUIL:
         return
+    if not bz.sans_filet(tc):           # elle vendrait à 16h05 ce qu'on achète maintenant
+        return
     nb, _ = bz.taille(tc, dc, bz.HAUSSE, EXPO, nuit=True)
     if nb < 1:
         log.warning("Pouvoir d'achat insuffisant : pas d'achat du soir.")
         return
     if ordre(tc, bz.HAUSSE, nb, maintenant, "achat") is None:
+        return
+    if bz.FUTURES:                      # déposée tout de suite pour l'ouverture suivante : un arrêt du serveur juste après l'achat ne laisse rien sans sortie
+        qte = bz.positions(tc).get(bz.HAUSSE, 0)
+        if qte > 0:
+            try:
+                o = tc.deposer_sortie(bz.HAUSSE, qte, f"soir-{maintenant:%Y%m%d}-vente")
+                log.info(f"Revente de {qte} {bz.HAUSSE} déposée pour l'ouverture suivante (statut {o.status}).")
+            except APIError as e:
+                log.error(f"Revente du soir refusée : {e}")
         return
     attente = (fermeture + timedelta(seconds=45) - bz.datetime.now(bz.NY)).total_seconds()      # avant la clôture, la vente partirait aussitôt
     if attente > 0:

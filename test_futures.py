@@ -34,7 +34,7 @@ val = lambda n, px: ibkr.montant_local(n, px) * CHANGE.get(n, 1.0)      # valeur
 class FauxIB(ti.FauxIB):
     """Ajoute les contrats à terme : position signée par échéance, gains versés en espèces, aucune mise à payer."""
     def __init__(self, *a, **k):
-        super().__init__(*a, **k); self.fut, self.cours_ko, self.lectures, self.fermes = {}, False, 0, set()      # {(contrat, échéance): [quantité signée, prix moyen]}
+        super().__init__(*a, **k); self.fut, self.cours_ko, self.lectures, self.fermes, self.refus_filet, self.bloque_oca = {}, False, 0, set(), False, False      # {(contrat, échéance): [quantité signée, prix moyen]}
 
     def niveau(self, nom): return self.px("QQQ") * 41.5 if nom == "MNQ" else NIV[nom]
     def capital(self): return super().capital() + sum(q * (val(n, self.niveau(n)) - val(n, p)) for (n, _), (q, p) in self.fut.items())
@@ -65,32 +65,35 @@ class FauxIB(ti.FauxIB):
         self.n += 1; order.orderId = self.n; t = Trade(contract, order, Etat(orderId=self.n, status="PendingSubmit", filled=0, remaining=order.totalQuantity)); self._trades.append(t); self.envoyes.append(t)
         if self.marche.get_clock().is_open and ibkr.nom_futur(contract) in self.fermes:
             t.orderStatus.status = "PreSubmitted"
+        elif order.goodAfterTime:
+            assert order.tif == "GTC" and order.goodAfterTime.endswith((" 09:30:00 US/Eastern", " 16:05:00 US/Eastern")) and self.depart(t) > H.t, order.goodAfterTime; t.orderStatus.status = "PreSubmitted"; self.file.append(t)
+            if self.refus_filet and order.orderRef.startswith("filet-"): self.file.pop(); t.orderStatus.status = "Inactive"
         elif self.marche.get_clock().is_open:
-            assert order.tif == "DAY" and not order.goodAfterTime; self.executer(t, self.niveau(ibkr.nom_futur(contract)), H.t)
-        else:       # la nuit, les futures cotent : sans heure de départ, l'ordre partirait tout de suite
-            assert order.tif == "GTC" and order.goodAfterTime.endswith(" 09:30:00 US/Eastern"), "partirait la nuit"; t.orderStatus.status = "PreSubmitted"; self.file.append(t)
+            if self.bloque_oca and order.ocaGroup: t.orderStatus.status = "Inactive"; return t
+            assert order.tif == "DAY"; self.executer(t, self.niveau(ibkr.nom_futur(contract)), H.t)
+        else: raise AssertionError("partirait la nuit")      # les futures cotent la nuit : sans heure de départ, l'ordre partirait tout de suite
         return t
+
+    def depart(self, t): return datetime.strptime(t.order.goodAfterTime, "%Y%m%d %H:%M:%S US/Eastern").replace(tzinfo=NY)
+    def cancelOrder(self, order, manualCancelOrderTime=""): super().cancelOrder(order); self.file = [t for t in self.file if t.order is not order]
 
     def executer(self, t, px, quand):
         if t.contract.secType != "FUT": return super().executer(t, px, quand)
         n, m, q, o = ibkr.nom_futur(t.contract), t.contract.lastTradeDateOrContractMonth[:6], int(t.order.totalQuantity) * (1 if t.order.action == "BUY" else -1), t.order
-        a, p = self.fut.pop((n, m), [0, 0.0]); assert a * q >= 0 or abs(q) <= abs(a), "retourne la position"
+        a, p = self.fut.pop((n, m), [0, 0.0]); assert a or not o.goodAfterTime, "sortie oubliée : ouvre une position à l'envers"; assert a * q >= 0 or abs(q) <= abs(a), "retourne la position"
         if a * q < 0: self.dollars += -q * (val(n, px) - val(n, p)); b = [a + q, p]
         else: b = [a + q, (a * p + q * px) / (a + q)]
         if b[0]: self.fut[(n, m)] = b
         assert self.capital() >= self.marge() - 1, "marge dépassée"
         f = Fill(t.contract, Execution(execId=f"{o.orderId}.0", time=quand.astimezone(timezone.utc), acctNumber=o.account, side="BOT" if q > 0 else "SLD", shares=abs(q), price=px, orderRef=o.orderRef), CommissionReport(), quand)
         t.fills.append(f); self._fills.append(f); t.orderStatus.status, t.orderStatus.filled, t.orderStatus.remaining, t.orderStatus.avgFillPrice = "Filled", abs(q), 0, px
+        for x in [x for x in self._trades if o.ocaGroup and x.order.ocaGroup == o.ocaGroup and x is not t and not x.isDone()]: assert (x.order.ocaType, o.ocaType) == (1, 1); FauxIB.cancelOrder(self, x.order)      # IBKR annule le reste du groupe
 
-    def avancer(self):
-        t = H.t.astimezone(NY)
-        if self.file and self.marche.get_clock().is_open:
-            ouv = datetime(t.year, t.month, t.day, 9, 30, tzinfo=NY); x = self.dc.d[self.dc.d.index >= ouv].iloc[0].open; lot, self.file = self.file, []
-            for o in lot:
-                if o.contract.secType == "FUT":
-                    assert datetime.strptime(o.order.goodAfterTime, "%Y%m%d %H:%M:%S US/Eastern").date() == t.date(), "mauvais jour"
-                    self.executer(o, x * 41.5, ouv + timedelta(seconds=1))
-                else: self.file.append(o); ti.FauxIB.avancer(self)
+    def avancer(self):      # chaque ordre part à son heure, robot en marche ou non
+        for o in [o for o in self.file if o.contract.secType == "FUT" and self.depart(o) <= H.t]:
+            h = self.depart(o); self.file.remove(o); px = self.dc.d[self.dc.d.index >= h].iloc[0].open if h.hour == 9 else self.dc.d[self.dc.d.index < h].iloc[-1].close
+            assert h.hour != 9 or self.dc.d[self.dc.d.index >= h].index[0].astimezone(NY).date() == h.date(), "mauvais jour"; self.executer(o, px * 41.5, h + timedelta(seconds=1))
+        if any(o.contract.secType != "FUT" for o in self.file): ti.FauxIB.avancer(self)
 
 
 def installer(d, capital=1_000_000.0, **k):
@@ -150,10 +153,37 @@ if __name__ == "__main__":
     lanceur.PROTECTION_ACTIVE = lanceur.TAUX_ACTIF = False; c, ib = installer(d)
     for j in jours:
         tz.journee(j); q = [x[0] for x in ib.fut.values()]; assert (len(q) == 1 and q[0] > 0 if s[j] else not q) and len(ib.file) == int(s[j]), (j, ib.fut)
-    o = sorted(c.journal.lire(), key=lambda x: x.submitted_at); futures = [(x.id, x.symbol.replace("MNQ+", "H").replace("MNQ-", "B"), x.side) for x in o]
+    o = sorted((x for x in c.journal.lire() if not x.id.startswith("filet-")), key=lambda x: x.submitted_at); filets = [x for x in c.journal.lire() if x.id.startswith("filet-")]; entrees = [x for x in o if x.id.startswith("zone-") and x.id.split("-")[-1] in ("hausse", "baisse")]
+    assert len(filets) == len(entrees) and {x.status for x in filets} == {OrderStatus.CANCELED} and not c.filets(); print(f"ok {len(filets)} sorties de secours déposées, une par entrée, toutes annulées par la vente normale")
+    futures = [(x.id, x.symbol.replace("MNQ+", "H").replace("MNQ-", "B"), x.side) for x in o]
     bz.HAUSSE, bz.BAISSE, bz.LEVIER, bz.MARGE_MIN, bz.FUTURES, bz.TITRES = "TQQQ", "SQQQ", 3, 50.0, False, ("QQQ", "TQQQ", "SQQQ"); lanceur.datetime = vrai_dt
     tc = ts.installer(d); [tz.journee(j) for j in jours]; alpaca = [(x.client_order_id, x.symbol.replace("TQQQ", "H").replace("SQQQ", "B"), x.side) for x in tc.ordres]
     bz.HAUSSE, bz.BAISSE, bz.LEVIER, bz.MARGE_MIN, bz.FUTURES, bz.TITRES = "MNQ+", "MNQ-", 1, 5.0, True, ("QQQ", "MNQ+", "MNQ-"); assert futures == alpaca, [x for x in zip(futures, alpaca) if x[0] != x[1]][:3]
+    # serveur coupé net au pire moment : la sortie de secours fait le travail chez IBKR, sans jamais ouvrir de position à l'envers
+    class Coupure(BaseException): pass
+    def couper(f, quand=lambda *a: True):
+        def g(*a, **k): r = f(*a, **k); (_ for _ in ()).throw(Coupure()) if quand(*a) else None; return r
+        return g
+    def jouer(j, **k):
+        try: tz.journee(j, **k); return False
+        except Coupure: c.fermer(); return True
+    lanceur.SOIR_ACTIF = False; je, me = next((j, m) for (j, m), p in ref.items() if p > 0 and ref.get((j, m - 30), 0) == 0 and m < 300 and jours.index(j) < 50); jb, mb = next((j, m) for (j, m), p in ref.items() if p < 0 and ref.get((j, m - 30), 0) == 0 and m < 300 and jours.index(j) < 50); vrai_c, vrai_s, vrai_a = bz.controle, bz.sans_filet, bot_soir.achat
+    for nom, j, m in (("acheteuse", je, me), ("vendeuse", jb, mb)):
+        c, ib = installer(d); bz.controle = couper(vrai_c, lambda p: p.hour * 60 + p.minute - 570 == m); assert jouer(j) and ib.fut and list(c.filets().values()) == [abs(x[0]) for x in ib.fut.values()]; c.fermer(); bz.controle = vrai_c
+        lanceur.ALERTES.lignes.clear(); logging.disable(logging.NOTSET); suivant = jours[jours.index(j) + 1]; H.t = datetime(suivant.year, suivant.month, suivant.day, 8, tzinfo=NY); pos_ = c.get_all_positions(); c.get_orders(GetOrdersRequest(status=QueryOrderStatus.ALL)); logging.disable(logging.CRITICAL); f = [x for x in c.journal.lire() if x.id.startswith("filet-")]
+        assert not pos_ and not ib.fut and len(f) == 1 and f[0].status == OrderStatus.FILLED and f[0].filled_at.astimezone(NY).strftime("%d %H:%M") == f"{j:%d} 16:05" and abs(float(f[0].filled_avg_price) / (d[d.index.date == j].close.iloc[-1] * 41.5) - 1) < .02, f
+        assert str(j) in bz.rapport(); assert not jouer(suivant) and not ib.fut and not c.filets(); print(f"ok serveur coupé en séance avec une position {nom} : fermée à 16h05 par IBKR, journal remis à jour, reprise normale le lendemain")
+    # coupé juste après la vente normale, avant le ménage : IBKR a déjà annulé la sortie de secours
+    c, ib = installer(d); bz.sans_filet = lambda tc: (_ for _ in ()).throw(Coupure()) if any(t.order.ocaGroup and t.isDone() and not t.order.goodAfterTime for t in ib._trades) else vrai_s(tc); assert jouer(je) and not ib.fut and not ib.file; bz.sans_filet = vrai_s; suivant = jours[jours.index(je) + 1]; assert not jouer(suivant) and not ib.fut and not c.filets() and not [x for x in c.journal.lire() if x.id.startswith("filet-") and float(x.filled_qty)]; print("ok serveur coupé juste après la vente : aucune position à l'envers")
+    # refusée par IBKR : signalé, et redéposée au contrôle suivant ; vente bloquée par le groupe : la sortie de secours est retirée et la vente repart
+    c, ib = installer(d); ib.refus_filet = True; lanceur.ALERTES.lignes.clear(); logging.disable(logging.NOTSET); logging.getLogger().addHandler(lanceur.ALERTES); alertes_ = []
+    def apres(p): r = vrai_c(p); alertes_.extend(x for x in lanceur.ALERTES.lignes if "non déposée" in x); ib.refus_filet = False; vus_.append((bool(ib.fut), bool(c.filets()))); return r
+    vus_ = []; bz.controle = apres; H.t = datetime(je.year, je.month, je.day, 9, 30, tzinfo=NY) + timedelta(minutes=me)
+    while H.t.hour < 16: ib.refus_filet = not vus_; apres(H.t); H.t = H.t.replace(second=0, microsecond=0) + timedelta(minutes=30 - H.t.minute % 30)
+    assert alertes_ and vus_[0] == (True, False) and all(a == b for a, b in vus_[1:]) and any(b for _, b in vus_[1:]), vus_; bz.controle = vrai_c
+    c, ib = installer(d); ib.bloque_oca = True; assert not jouer(je) and not ib.fut and not c.filets() and any(x.id.endswith("-bis") and x.status == OrderStatus.FILLED for x in c.journal.lire()); logging.getLogger().removeHandler(lanceur.ALERTES); logging.disable(logging.CRITICAL); print("ok sortie de secours refusée ou gênante : signalé, redéposée, et la vente passe quand même")
+    # achat du soir : revente déposée dans la minute ; serveur arrêté jusqu'au lendemain 11 h
+    lanceur.SOIR_ACTIF = True; c, ib = installer(d); js = next(j for j in jours[:-3] if s[j]); bot_soir.achat = couper(vrai_a); assert jouer(js) and sum(x[0] for x in ib.fut.values()) > 0 and len(ib.file) == 1 and not c.filets(); bot_soir.achat = vrai_a; suivant = jours[jours.index(js) + 1]; H.t = datetime(suivant.year, suivant.month, suivant.day, 11, tzinfo=NY); assert not c.get_all_positions() and next(f for f in ib._fills if f.execution.orderRef.endswith("vente")).execution.time.astimezone(NY).strftime("%H:%M") == "09:30"; print("ok achat du soir puis serveur arrêté : revendu à l'ouverture suivante")
     c, ib = installer(d); expo = []
     for j in jours[:20]: tz.journee(j)
     for t in ib.envoyes:

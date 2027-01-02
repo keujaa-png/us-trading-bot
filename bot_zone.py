@@ -194,7 +194,47 @@ def ordre(tc, titre: str, quantite: int, action: str, maintenant: datetime) -> b
 
 def solder(tc, pos: dict, action: str, h: datetime) -> bool:
     """Ferme tout ce qui est donné ; True si chaque ordre est exécuté."""
-    return all([ordre(tc, t, -q, action if len(pos) == 1 else f"{action}-{t}", h) for t, q in pos.items()])
+    vendre = lambda p, suffixe="": all([ordre(tc, t, -q, (action if len(pos) == 1 else f"{action}-{t}") + suffixe, h) for t, q in p.items()])
+    fait = vendre(pos)
+    if not fait and FUTURES and sans_filet(tc):      # au cas où IBKR bloquerait la vente à cause de la sortie de secours
+        reste = positions(tc)
+        fait = not reste or vendre(reste, "-bis")
+        if not fait:
+            filet(tc)
+    if fait:
+        sans_filet(tc)
+    return fait
+
+
+def filet(tc):
+    """Futures : laisse chez IBKR une sortie de secours à 16h05. Si le serveur s'arrête en séance, la position ne passe pas la nuit."""
+    if not FUTURES:
+        return
+    try:
+        pos, poses = positions(tc), tc.filets()
+        if len(pos) != 1 or pos == poses:
+            return
+        if poses and not tc.retirer_filets():
+            raise RuntimeError("l'ancienne ne se laisse pas retirer")
+        (titre, nb), = pos.items()
+        h = datetime.now(NY)
+        tc.deposer_sortie(titre, nb, f"filet-{h:%Y%m%d-%H%M%S}", h.replace(hour=16, minute=5, second=0, microsecond=0))
+        log.info(f"Sortie de secours déposée chez IBKR pour 16h05 : {nb} {titre}.")
+    except Exception as e:
+        log.error(f"Sortie de secours non déposée ({type(e).__name__} {e}) : nouvel essai au prochain contrôle.")
+
+
+def sans_filet(tc) -> bool:
+    """Plus rien à protéger : retire la sortie de secours."""
+    if not FUTURES:
+        return True
+    try:
+        if tc.retirer_filets():
+            return True
+        raise RuntimeError("toujours en attente")
+    except Exception as e:
+        log.error(f"Sortie de secours non retirée ({type(e).__name__} {e}).")
+        return False
 
 
 def entrer(tc, dc, cible: int, h: datetime, expo: float):
@@ -206,6 +246,7 @@ def entrer(tc, dc, cible: int, h: datetime, expo: float):
     log.info(f"Entrée : {nb} {titre} à ~{prix:.2f}, soit {nb * prix * LEVIER / float(tc.get_account().equity):.2f}x le capital sur le Nasdaq (visé : {expo:.2f}x).")
     if ordre(tc, titre, nb, nom, h) is None and (nb < 2 or ordre(tc, titre, nb // 2, nom + "-moitie", h) is None):
         log.error(f"{titre} refusé deux fois faute de pouvoir d'achat : pas d'entrée.")
+    filet(tc)
 
 
 def controle(prevu: datetime | None = None):
@@ -240,6 +281,7 @@ def controle(prevu: datetime | None = None):
     global DERNIER
     DERNIER = {"t": maintenant.isoformat(timespec="seconds"), "prix": prix, "haut": n["haut"], "bas": n["bas"], "vwap": n["vwap"], "position": cible, "expo": round(n["expo"], 2)}
     if cible == avant:
+        filet(tc) if pos else sans_filet(tc)
         return
     h = prevu.replace(minute=(570 + minute) % 60, hour=(570 + minute) // 60)
     if pos and not solder(tc, pos, "sortie", h):
@@ -263,6 +305,7 @@ def cloture():
     for essai in range(3):
         pos = positions(tc)
         if not pos:
+            sans_filet(tc)
             log.info("Aucune position sur le Nasdaq : journée terminée à plat.")
             return
         solder(tc, pos, f"fin{essai}", datetime.now(NY))
@@ -283,7 +326,7 @@ def rapport() -> str:
         jusqua = lot[-1].submitted_at
     lignes = {}
     for o in {o.id: o for o in ordres}.values():
-        if (o.client_order_id or "").startswith("zone-") and float(o.filled_qty or 0) > 0:
+        if (o.client_order_id or "").startswith(("zone-", "filet-")) and float(o.filled_qty or 0) > 0:
             v = float(o.filled_qty) * float(o.filled_avg_price)
             gagne = 1 if o.symbol.endswith("-") else -1        # un contrat vendu gagne quand son prix baisse
             j = lignes.setdefault(o.filled_at.astimezone(NY).date(), [0.0, 0.0, 0])

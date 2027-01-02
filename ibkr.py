@@ -42,6 +42,7 @@ FUTURES = {"MNQ": ("CME", 2, "QQQ", 41.5, 2.1, 7), "ZT": ("CBOT", 2000, "SHY", 1
            "MES": ("CME", 5, "SPY", 10.11, 1.7, 7), "SXM": ("CDE", 50, "EWC", 36.55, 1.7, 7), "ZN": ("CBOT", 1000, "IEF", 1.17, 2.1, 7), "CGB": ("CDE", 1000, "IEF", 1.288, 0.9, 12), "XT": ("SNFE", 1000, "IEF", 1.062, 0.7, 8)}
 DEVISES = {"CGB": ("CAD", "FXC", 0.010234), "SXM": ("CAD", "FXC", 0.010234), "XT": ("AUD", "FXA", 0.010089)}      # devise, ETF qui la suit, valeur d'une unité de la devise pour 1 $ d'ETF
 CHEZ_IBKR = {"SXM": ("TSE60", "SXM")}        # IBKR range le contrat de Toronto (50 $) sous le nom de l'indice, comme le grand contrat SXF (200 $) : (symbole, classe)
+FILET = "filet-"            # sortie de secours : laissée chez IBKR, elle part à l'heure dite même si le serveur est éteint
 TROISIEME_VENDREDI = ("MNQ", "MES", "SXM")
 LEVIER_MAX = 1.5
 
@@ -399,10 +400,18 @@ class Compte:
             s = self._essai(titre, sens, qte)
             if s.equityWithLoanAfter and nombre(s.equityWithLoanAfter) < nombre(s.initMarginAfter):
                 raise APIError(f"insufficient buying power: {qte} {titre} dépasse la marge disponible.")
-        self.journal.inscrire(ident, titre, sens, qte)
         plus = {"tif": "DAY", "outsideRth": bool(nom)}      # futures : la séance officielle du Trésor finit à 15h00, il faut pouvoir traiter jusqu'à 16h00
         if nom and not self.marche.get_clock().is_open:      # les futures cotent la nuit : la vente doit attendre l'ouverture de la Bourse
             plus.update(tif="GTC", goodAfterTime=self._ouverture())
+        groupe = next((t.order.ocaGroup for t in self._ouverts([titre], filets=True) if t.order.orderRef.startswith(FILET)), "") if nom and sens < 0 else ""
+        if groupe:              # même groupe que la sortie de secours : IBKR l'annule lui-même dès que cette vente est faite
+            plus.update(ocaGroup=groupe, ocaType=1)
+        return self._envoyer(ident, titre, sens, qte, contrat, plus)
+
+    def _envoyer(self, ident: str, titre: str, sens: int, qte: int, contrat, plus: dict):
+        """Inscrit l'ordre au journal, l'envoie et attend qu'IBKR l'ait reçu."""
+        ib, cote = self.ib, racine(titre)[1]
+        self.journal.inscrire(ident, titre, sens, qte)
         t = ib.placeOrder(contrat, MarketOrder("BUY" if sens * cote > 0 else "SELL", qte, orderRef=ident, account=self.compte, **plus))
         fin = time.monotonic() + 10
         while t.orderStatus.status in ("PendingSubmit", "ApiPending", "") and time.monotonic() < fin:
@@ -419,13 +428,45 @@ class Compte:
             raise refus(next((x.message for x in reversed(t.log) if x.errorCode), "") or t.orderStatus.whyHeld or f"ordre {t.orderStatus.status} par IBKR")
         return o
 
+    def deposer_sortie(self, titre: str, qte: int, ident: str, quand: datetime | None = None):
+        """Ordre de fermeture d'un contrat, gardé par IBKR jusqu'à `quand` (sinon la prochaine ouverture de Wall Street)."""
+        self._pret()
+        if self.journal.connu(ident):
+            raise APIError("client_order_id must be unique")
+        tenus = self._tenus(titre)
+        qte = min(int(qte), int(tenus[0][1]) if tenus else 0)
+        if qte < 1:
+            raise TropPetit(f"{titre} : rien à fermer.")
+        contrat = tenus[0][0]
+        if not contrat.exchange:
+            contrat.exchange = FUTURES[racine(titre)[0]][0]
+        plus = {"tif": "GTC", "outsideRth": True, "goodAfterTime": f"{quand.astimezone(NY):%Y%m%d %H:%M:%S} US/Eastern" if quand else self._ouverture()}
+        if ident.startswith(FILET):
+            plus.update(ocaGroup=ident, ocaType=1)
+        return self._envoyer(ident, titre, -1, qte, contrat, plus)
+
+    def filets(self) -> dict:
+        """Sorties de secours en attente : {titre: quantité}."""
+        return {self._titre(t)[0]: int(nombre(t.order.totalQuantity)) for t in self._ouverts(filets=True) if t.order.orderRef.startswith(FILET)}
+
+    def retirer_filets(self) -> bool:
+        """À appeler dès qu'il n'y a plus rien à protéger : oubliée, une sortie de secours ouvrirait une position à l'envers. True s'il n'en reste aucune."""
+        for _ in range(3):
+            restes = [t.order.orderRef for t in self._ouverts(filets=True) if t.order.orderRef.startswith(FILET)]
+            if not restes:
+                return True
+            for ident in restes:
+                self.cancel_order_by_id(ident)
+        return not self.filets()
+
     def close_position(self, titre: str):
         q = next((float(p.qty) for p in self.get_all_positions() if p.symbol == titre), 0)
         return self.submit_order(SimpleNamespace(symbol=titre, qty=q, notional=None, side=OrderSide.SELL, client_order_id=f"base-{datetime.now(NY):%Y%m%d-%H}-{titre}-sell"))
 
-    def _ouverts(self, titres=None) -> list:
-        """Ordres en attente chez IBKR sur ce compte, y compris ceux d'un autre programme."""
-        return [t for t in self._pret().reqAllOpenOrders() if t.order.account in ("", self.compte) and not t.isDone() and (not titres or self._titre(t)[0] in titres)]
+    def _ouverts(self, titres=None, filets: bool = False) -> list:
+        """Ordres en attente chez IBKR sur ce compte, y compris ceux d'un autre programme ; les sorties de secours seulement si on les demande."""
+        return [t for t in self._pret().reqAllOpenOrders() if t.order.account in ("", self.compte) and not t.isDone() and (not titres or self._titre(t)[0] in titres)
+                and (filets or not (t.order.orderRef or "").startswith(FILET))]
 
     def _titre(self, t) -> tuple:
         """(titre vu par les robots, sens vu par les robots) d'un ordre en attente."""
@@ -450,6 +491,7 @@ class Compte:
         if not attente:
             return
         trades = {t.order.orderRef: t for t in self.ib.trades() if t.order.orderRef in attente}
+        orphelins, auj = [], datetime.now(NY).date()
         for ident, o in attente.items():
             faits = [f.execution for f in self.ib.fills() if f.execution.orderRef == ident and f.execution.acctNumber in ("", self.compte)]
             q = sum(nombre(e.shares) for e in faits)
@@ -457,9 +499,46 @@ class Compte:
                 self.journal.noter(ident, OrderStatus.FILLED, q, sum(nombre(e.shares) * nombre(e.price) for e in faits) / q, max(e.time for e in faits))
             elif ident in trades:
                 self._suivre(trades[ident])
-            elif maintenant() - o.submitted_at > timedelta(days=4):         # IBKR ne garde pas la trace des ordres plus vieux
-                log.warning(f"{ident} : plus aucune trace chez IBKR, sorti du suivi.")
-                self.journal.noter(ident, OrderStatus.EXPIRED, q)
+            elif o.submitted_at.astimezone(NY).date() < auj:         # IBKR ne redonne ni les ordres ni les exécutions des jours passés
+                orphelins.append(o)
+        if orphelins:
+            self._rapprocher(orphelins)
+
+    def _rapprocher(self, orphelins: list):
+        """Ordres d'un jour passé dont IBKR ne dit plus rien (serveur coupé avant de noter la réponse) : le compte dit s'ils ont été exécutés. Le prix est estimé, il ne sert qu'aux résultats affichés."""
+        ouverts = {t.order.orderRef for t in self._ouverts(filets=True)}
+        tenu = {p.symbol: float(p.qty) for p in self.get_all_positions()}
+        for o in sorted((o for o in orphelins if o.id not in ouverts), key=lambda o: (o.symbol, o.id.startswith(FILET), o.submitted_at)):
+            sens = 1 if o.side == OrderSide.BUY else -1
+            net = sum(float(x.filled_qty) * (1 if x.side == OrderSide.BUY else -1) for x in self.journal.lire() if x.symbol == o.symbol)
+            q = min(float(o.qty), sens * (tenu.get(o.symbol, 0.0) - net))
+            if q < 1:
+                self.journal.noter(o.id, OrderStatus.CANCELED)
+                continue
+            prix, quand = self._estimer(o)
+            self.journal.noter(o.id, OrderStatus.FILLED, q, prix, quand)
+            if o.id.startswith(FILET):
+                log.error(f"La sortie de secours du {quand.astimezone(NY):%d/%m} a fermé {q:.0f} {o.symbol} pendant que le serveur était arrêté (prix estimé : {prix:.2f}).")
+            else:
+                log.warning(f"{o.id} : {q:.0f} {o.symbol} retrouvés d'après le compte, prix estimé {prix:.2f}.")
+
+    def _estimer(self, o) -> tuple:
+        """(prix, heure) probables d'un ordre passé, d'après l'ETF du même marché."""
+        nom, t = racine(o.symbol)[0], o.submitted_at.astimezone(NY)
+        etf, rapport = (FUTURES[nom][2], self._cours(nom, self._contrat(o.symbol)) and self.rapports[nom][1]) if nom else (o.symbol, 1.0)
+        try:
+            lire = lambda pas, debut, fin: self.donnees.get_stock_bars(StockBarsRequest(symbol_or_symbols=etf, timeframe=pas, start=debut, end=fin, feed=DataFeed.SIP)).df
+            if o.id.startswith("soir-") and o.id.endswith("vente"):       # partie à l'ouverture suivante
+                b = lire(TimeFrame.Day, t.replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1), min(t + timedelta(days=6), datetime.now(NY) - timedelta(minutes=16)))
+                j = b.index[0][1].astimezone(NY)
+                return float(b["open"].iloc[0]) * rapport, j.replace(hour=9, minute=30).astimezone(timezone.utc)
+            if o.id.startswith(FILET):
+                t = t.replace(hour=16, minute=5, second=0, microsecond=0)
+            b = lire(TimeFrame.Minute, t - timedelta(minutes=30), t + timedelta(minutes=1))
+            return float(b["close"].iloc[-1]) * rapport, t.astimezone(timezone.utc)
+        except Exception as e:
+            log.warning(f"Prix de {o.id} estimé au cours actuel ({type(e).__name__}).")
+            return self._prix(etf) * rapport, t.astimezone(timezone.utc)
 
     def get_order_by_id(self, ident: str):
         self._pret().sleep(0.2)
@@ -468,7 +547,7 @@ class Compte:
 
     def cancel_order_by_id(self, ident: str):
         """Retire un ordre resté en attente (marché fermé, par exemple) : il ne doit pas partir plus tard."""
-        for t in self._ouverts():
+        for t in self._ouverts(filets=True):
             if t.order.orderRef == ident:
                 self.ib.cancelOrder(t.order)
                 self.ib.sleep(2)
@@ -547,8 +626,37 @@ def verifier() -> int:
     return pb
 
 
+def essai_sortie() -> int:
+    """Paper seulement : dépose puis retire une sortie de secours de 1 contrat, datée de 5 jours plus tard, pour vérifier qu'IBKR accepte ce type d'ordre. Rien n'est exécuté."""
+    from alpaca.data.historical import StockHistoricalDataClient
+    from alpaca.trading.client import TradingClient
+    cles = os.environ["ALPACA_API_KEY"], os.environ["ALPACA_SECRET_KEY"]
+    c = compte(TradingClient(*cles, paper=True), StockHistoricalDataClient(*cles), client=75)
+    ib = c._pret()
+    if not est_paper(c.compte):
+        raise Refus("Essai réservé au compte paper.")
+    nom = f"essai-{maintenant():%Y%m%d%H%M%S}"
+    t = ib.placeOrder(c._contrat("MNQ+"), MarketOrder("SELL", 1, orderRef=nom, account=c.compte, tif="GTC", outsideRth=True, ocaGroup=nom, ocaType=1,
+                                                      goodAfterTime=f"{datetime.now(NY) + timedelta(days=5):%Y%m%d} 16:05:00 US/Eastern"))
+    fin = time.monotonic() + 15
+    while t.orderStatus.status in ("PendingSubmit", "ApiPending", "") and time.monotonic() < fin:
+        ib.sleep(0.2)
+    recu = t.orderStatus.status
+    messages = [x.message for x in t.log if x.errorCode]
+    ib.cancelOrder(t.order)
+    fin = time.monotonic() + 15
+    while not t.isDone() and time.monotonic() < fin:
+        ib.sleep(0.2)
+    restes = [x for x in ib.reqAllOpenOrders() if (x.order.orderRef or "").startswith("essai-") and not x.isDone()]
+    bon = recu in ("PreSubmitted", "Submitted") and not restes and not sum(nombre(f.execution.shares) for f in t.fills)
+    log.info(f"{'OK      ' if bon else 'PROBLÈME'} Sortie de secours : reçue « {recu} », puis « {t.orderStatus.status} », {len(restes)} essai encore en attente. {' / '.join(messages)[:200]}")
+    return 0 if bon else 1
+
+
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(message)s")
+    if "--essai-sortie" in sys.argv:
+        sys.exit(essai_sortie())
     if "--verifier" not in sys.argv:
         print(__doc__)
     else:

@@ -149,6 +149,8 @@ def controle_final(jour=None):
             log.error(f"Position {t} anormale après la clôture : {q:.0%} du compte.")
         elif q and not tc.get_orders(GetOrdersRequest(status=QueryOrderStatus.OPEN, symbols=[t])):
             log.error(f"{t} gardé cette nuit ({q:.0%} du compte) sans revente déposée pour l'ouverture.")
+    if bz.FUTURES and tc.filets() and not any(part.get(t) for t in bz.TITRES):
+        log.error("Sortie de secours encore en attente alors que rien n'est détenu sur le Nasdaq.")
     if part.get(bot_protection.SYMBOLE, 0.0) > 0.30:
         log.error(f"{bot_protection.SYMBOLE} pèse {part[bot_protection.SYMBOLE]:.0%} du compte au lieu de {bot_protection.PART:.0%} ou {bot_protection.PART_FORTE:.0%}.")
     if TRESOR_ACTIF and (pb := bot_tresor.anomalie(tc, jour or datetime.now(bz.NY).date(), part.get(bot_tresor.SYMBOLE, 0.0))):

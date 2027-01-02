@@ -69,7 +69,7 @@ def strategie(titre: str, ident: str) -> str:
         return POCHES[nom]
     if titre == bp.SYMBOLE or ident.startswith("prot-"):
         return "protection"
-    return next((n for n in ("soir", "zone") if ident.startswith(n + "-")), "base")
+    return next((n for n in ("soir", "zone") if ident.replace(ibkr.FILET, "zone-").startswith(n + "-")), "base")
 
 
 def unite(tc, titre: str, prix: float) -> float:
@@ -133,7 +133,7 @@ def etat(prochain=None) -> dict:
     compte, positions = tc.get_account(), tc.get_all_positions()
     if not ibkr.est_paper(tc.compte):
         raise ibkr.Refus("Compte réel : rien n'est publié.")
-    ordres = tc.get_orders(GetOrdersRequest(status=QueryOrderStatus.ALL, limit=500))
+    ordres = [o for o in tc.get_orders(GetOrdersRequest(status=QueryOrderStatus.ALL, limit=500)) if not o.id.startswith(ibkr.FILET) or float(o.filled_qty)]      # une sortie de secours qui n'a pas servi n'est pas un ordre annulé
     capital = compte.reel
     seances = [c.date for c in tc.get_calendar(GetCalendarRequest(start=jour - timedelta(days=12), end=jour))]
     res, lots = resultats(tc, ordres, positions)
