@@ -23,3 +23,18 @@ Le détail et les chiffres sont dans `../etudes_30dec/RESULTATS_*.md`.
 - Prix d'ouverture de Yahoo : faux sur les indices et avant 2011 sur les ETF.
 - Chine : les actions montent le jour et baissent la nuit, pas les contrats à terme.
 - Contrats « continus » de Yahoo : sauts aux changements d'échéance.
+
+**Nuit du 2 janv. 2027, première vague (règles et chiffres dans `../etudes_nuit_2janv/`) :**
+- CFTC (35 idées) : pression de couverture, extrêmes, variations hebdomadaires, encombrement, intérêt ouvert, VIX, Trésor, devises. Rien.
+- Options et sentiment (35) : GEX, DIX, primes de variance et de corrélation, VVIX, SKEW, VIX9D, put/call, actualités, risque géopolitique, contrats VIX réels. Rien de retenu ; une piste (n° 17, prime du contrat VIX contre prévision, Cheng).
+- Taux (34) : adjudications, dealers, liquidité nette, compte du Trésor, repo, convexité, Cochrane-Piazzesi, portage, MOVE, impôts. Rien.
+- Matières physiques (35) : stocks EIA, météo, WASDE, LME, sécheresse, El Niño, raffinage. Rien de solide.
+- Flux mondiaux (34) : couverture de change de fin de mois, GPIF, Norvège, Russell, BCOM, rééquilibrages étrangers, ETF à levier, CTA, volatilité cible, fonds fermés. Rien ; une piste (rebond de janvier des fonds de particuliers).
+- Apprentissage automatique (32) : ridge, lasso, arbres, complexité, régimes, réseaux, méta-modèles. Rien.
+- Séance et nuit (31) : dérive de nuit, clôture européenne, midi, demi-heures, GEX, annonces 8h30 et 10h, saisonnalité horaire, fixings de Londres, cassure de Londres, dimanche. Une trouvaille : **gotobi** (acheter USDJPY de 0h à 9h55 Tokyo les 5, 10, 15, 20, 25 et fin de mois).
+- Réglage des tailles du robot (8 règles) : moyenne-variance, parité des risques, élan des stratégies, volatilité constante, Kelly, après recul. Rien ne bat un robot simplement plus gros.
+- Entreprises (35) : prime d'annonce, dividendes, dirigeants (Form 4), entrées et sorties du S&P 500, scissions, 13D, textes des 10-K, accruals, acquisitions. Rien ; ventes à découvert non concluantes (titres disparus).
+- Articles 2022-26 (25) : momentum filtré, HAA, SACEVS, Economic Trend, Regimes, Breaking Bad Trends, asymétrie, thématiques, bêta faible. Rien.
+- Fixings or, argent, pétrole, euro (31) : rien. Bourses d'Asie et d'Europe à la minute (25) : une trouvaille, **Tokyo après un jour férié japonais**.
+- Yen en profondeur (24) : gotobi confirmé, aucune condition ne l'améliore. Autres monnaies (27) : rien de retenu, une piste (impôts mexicains du 17).
+- Grands rendez-vous américains à la minute (25) : rien de retenu, une piste (3e vendredi, affaiblie depuis 2023).

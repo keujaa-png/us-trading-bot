@@ -4,7 +4,7 @@ But : trouver, rarement, une stratégie vraiment nouvelle à ajouter au robot IB
 
 1. `pip install pandas numpy yfinance --break-system-packages`, puis `python juge.py`. S'il échoue, s'arrêter et le dire.
 2. Lire `DEJA_TESTE.md` et `SUIVI.md`.
-3. Suivi : relancer chaque idée de `SUIVI.md` avec `suivre(...)`. C'est la seule preuve qui compte, car ces mois-là n'existaient pas quand l'idée a été trouvée.
+3. Suivi : lancer `python suivi_minutes.py` (il complète `suivi_trades.csv`, à pousser à chaque fois), puis relancer chaque idée de `SUIVI.md` avec `suivre(...)`. C'est la seule preuve qui compte, car ces mois-là n'existaient pas quand l'idée a été trouvée.
 4. Chercher sur le web (20 recherches au plus) ce qui est paru depuis le mois précédent : SSRN, arXiv q-fin, NBER, Quantpedia, Concretum, AQR, Alpha Architect. Garder 5 à 15 idées jamais testées, chacune avec une raison économique (qui perd cet argent, et pourquoi il continuera).
    Données utilisables sans clé : Yahoo (yfinance), FRED, Ken French, CBOE (`curl -L https://cdn.cboe.com/api/global/us_indices/daily_prices/CNDR_History.csv`), banques centrales.
 5. Écrire les règles et leurs réglages dans `AAAA-MM.py` AVANT tout résultat, les pousser, puis lancer. Aucune retouche après. Un seul passage.
@@ -13,4 +13,5 @@ But : trouver, rarement, une stratégie vraiment nouvelle à ajouter au robot IB
 8. Mettre à jour `DEJA_TESTE.md` (une ligne par idée, avec le nombre total d'essais), pousser sur la branche `etude-20` seulement.
 
 Jamais de clé, de numéro de compte ni de solde dans ce dépôt : il est public.
-Nombre d'idées jugées jusqu'ici : environ 400. Sur 400 essais, une vingtaine passeraient un test ordinaire par pur hasard : d'où les critères stricts.
+Nombre d'idées jugées jusqu'ici : environ 840. Sur 840 essais, une quarantaine passeraient un test ordinaire par pur hasard : d'où les critères stricts, et un t de 4 au moins pour parler de preuve.
+Ce qui a le mieux marché : un acteur OBLIGÉ de traiter, à une heure et une date connues. Pièges des données minute : `../etudes_nuit_2janv/RESULTATS.md`.

@@ -1,0 +1,694 @@
+20:18:46,kit,juge.py,"TEST : obligations indexées, 5 dernières séances",4.341,5.008,3.55,-12.618,1.523,0.861,3.922,0.896,1
+20:21:18,existant,exist.py,R1 poids moyenne-variance prudents,3.46,4.065,2.745,-15.491,0.551,0.271,3.459,0.709,0
+20:21:18,existant,exist.py,R2 parité des risques,-1.368,-1.584,-1.109,-16.211,-0.221,-0.05,-1.372,0.381,0
+20:21:18,existant,exist.py,R3 élan des stratégies,8.89,7.46,10.503,-17.036,1.06,1.09,8.864,0.906,0
+20:21:18,existant,exist.py,R4 agitation constante,-14.276,-11.447,-17.444,-12.248,-1.555,-1.961,-14.357,-2.054,0
+20:21:18,existant,exist.py,R5 moins gros quand tout bouge ensemble,-2.55,-3.445,-1.489,-13.386,-0.666,-0.186,-2.757,-0.573,0
+20:21:18,existant,exist.py,R6 plus gros après un recul de 5 %,8.415,5.862,11.355,-14.139,1.32,1.906,8.328,1.902,0
+20:21:18,existant,exist.py,R7 Kelly prudent,-2.152,-2.595,-1.623,-15.946,-0.282,-0.105,-2.159,-0.009,0
+20:21:18,existant,exist.py,R8 moyenne-variance libre,2.476,4.104,0.599,-20.013,0.24,0.04,2.473,0.405,0
+20:21:18,existant,exist.py,Témoin : robot x1.1,6.195,4.932,7.629,-13.509,1.913,2.109,6.195,0.953,0
+20:21:18,existant,exist.py,Témoin : robot x1.25,15.804,12.534,19.537,-15.253,1.913,2.109,15.804,0.953,0
+20:28:31,apprentissage,A_run.py,"ML ridge 21 j, 5 actifs",-2.373,-3.945,-0.513,-17.248,-0.52,-0.044,-2.776,0.243,0
+20:28:31,apprentissage,A_run.py,"ML ridge 5 j, 5 actifs",-2.861,-4.883,-0.459,-18.263,-0.6,-0.045,-3.511,0.249,0
+20:28:31,apprentissage,A_run.py,"ML ridge 1 j, 5 actifs",-2.704,-5.899,1.11,-15.379,-0.743,0.108,-3.809,-0.243,0
+20:28:31,apprentissage,A_run.py,"ML elastic net 21 j, 5 actifs",-2.894,-4.567,-0.91,-16.414,-0.612,-0.099,-3.271,0.211,0
+20:28:31,apprentissage,A_run.py,"ML arbres boostés 21 j, 5 actifs",-1.076,0.094,-2.417,-13.325,0.052,-0.28,-1.365,0.164,0
+20:28:31,apprentissage,A_run.py,ML combinaison Rapach-Strauss-Zhou S&P,-2.489,-0.624,-4.613,-25.116,-0.045,-0.399,-2.637,-0.017,0
+20:28:31,apprentissage,A_run.py,ML complexité Kelly-Malamud-Zhou S&P,1.565,3.993,-1.206,-15.32,0.471,-0.129,1.387,-0.095,0
+20:28:32,apprentissage,A_run.py,ML mois voisins (régimes) 5 actifs,1.796,2.435,1.051,-15.894,0.364,0.173,1.434,0.07,0
+20:28:32,apprentissage,A_run.py,"ML moyenne de 6 modèles, 5 actifs",-2.139,-3.67,-0.329,-14.816,-0.61,-0.033,-2.614,0.225,0
+20:29:02,taux,lance1.py,T01 demande à l'adjudication,-3.822,-1.813,-6.105,-14.172,-0.5,-1.233,-4.484,0.204,0
+20:29:02,taux,lance1.py,T02 part des primary dealers,0.174,-0.905,1.433,-13.704,-0.188,0.276,-0.282,-1.263,0
+20:29:02,taux,lance1.py,T03 banques centrales étrangères,-0.945,-0.998,-0.878,-14.269,-0.12,-0.081,-1.195,-1.233,0
+20:29:02,taux,lance1.py,T04 stock des dealers,-1.093,-1.205,-0.956,-14.775,-0.186,-0.092,-1.261,0.355,0
+20:29:03,taux,lance1.py,T05 stock des dealers par échéance,0.712,0.284,1.204,-14.888,0.063,0.148,-1.737,-0.46,0
+20:29:03,taux,lance1.py,T06 surprise d'offre,0.037,1.002,-1.074,-12.945,0.366,-0.138,-0.046,0.067,0
+20:29:03,taux,lance1.py,T07 liquidité nette,4.673,7.087,1.906,-17.545,0.867,0.254,4.541,-0.067,0
+20:29:03,taux,lance1.py,T08 compte du Trésor rapide,0.982,-0.587,2.814,-15.474,-0.077,0.496,0.638,-0.056,0
+20:29:03,taux,lance1.py,T09 impulsion budgétaire,0.452,-3.239,4.839,-16.937,-0.399,0.537,0.041,-0.409,0
+20:29:03,taux,lance1.py,T10 tension repo,-0.889,-1.261,-0.452,-12.333,-0.568,-0.18,-0.933,0.07,0
+20:29:03,taux,lance1.py,T11 fin de trimestre des dealers,-1.148,-0.893,-1.437,-12.416,-0.517,-0.592,-2.138,0.057,0
+20:29:03,taux,lance1.py,T12 duration des MBS,-0.937,0.556,-2.645,-14.908,0.117,-0.341,-1.066,-0.127,0
+20:29:03,taux,lance1.py,T13 flux de convexité,0.569,0.348,0.823,-14.82,0.088,0.139,0.422,-0.117,0
+20:29:03,taux,lance1.py,T14 écart hypothécaire,-0.85,-0.508,-1.24,-13.377,-0.163,-0.152,-1.799,-0.133,0
+20:29:03,taux,lance1.py,T15 MBS après un pic de MOVE,-0.716,-0.248,-1.253,-13.115,-0.156,-0.449,-1.772,-0.66,0
+20:29:03,taux,lance1.py,T16 prime de variance des taux,-1.513,-1.462,-1.562,-17.148,-0.187,-0.148,-2.36,-0.535,0
+20:29:03,taux,lance1.py,T17 MOVE en avance sur les actions,-1.358,-0.687,-2.125,-16.075,-0.044,-0.193,-1.51,0.022,0
+20:29:03,taux,lance1.py,T18 Cochrane-Piazzesi glissant,0.832,2.791,-1.411,-14.708,0.806,-0.209,0.76,0.221,0
+20:29:03,taux,lance1.py,T19 portage et descente neutre,-4.438,-3.385,-5.63,-14.991,-0.42,-0.632,-6.169,-0.468,0
+20:29:03,taux,lance1.py,T20 vingt ans orphelin,-1.068,-0.984,-1.16,-13.617,-0.308,-0.272,-3.055,-0.654,0
+20:29:03,taux,lance1.py,T21 courbe selon la Fed,-0.494,-0.573,-0.398,-14.699,-0.116,-0.032,-1.36,0.44,0
+20:29:03,taux,lance1.py,"T22 point mort, retour",-3.356,-3.612,-3.038,-13.946,-0.673,-0.411,-4.716,-0.35,0
+20:29:03,taux,lance1.py,T23 retenues à la source,-2.368,-0.626,-4.353,-14.089,-0.056,-0.478,-5.056,-0.08,0
+20:29:03,taux,lance1.py,T24 émissions d'entreprises,0.091,1.269,-1.263,-12.602,0.45,-0.399,-0.544,0.789,0
+20:29:03,taux,lance1.py,T25 automne obligataire,-1.221,-1.435,-0.966,-14.977,-0.218,-0.097,-1.355,0.494,0
+20:30:13,flux,vague1.py,"F01 change fin de mois, sens des actions US",0.995,4.025,-2.447,-14.246,0.585,-0.265,0.1,1.337,0
+20:30:20,seance,vague1_nq.py,seance01 derive 8h-9h Paris,-5.69,-8.242,-2.626,-15.841,-1.461,-0.251,-15.501,nan,0
+20:30:20,seance,vague1_nq.py,seance02 derive apres baisse,-1.352,-3.408,1.075,-16.31,-0.745,0.198,-6.456,nan,0
+20:30:20,seance,vague1_nq.py,seance03 23h30-3h30,0.74,2.026,-0.74,-15.714,0.294,0.007,-6.971,nan,0
+20:30:21,seance,vague1_nq.py,seance09 cloture europe contre,-7.579,-8.726,-6.184,-14.092,-1.167,-0.61,-10.36,nan,0
+20:30:21,seance,vague1_nq.py,seance10 repli de midi,-3.578,-4.45,-2.536,-16.288,-0.531,-0.231,-6.549,nan,0
+20:30:21,flux,vague1.py,"F02 change fin de mois, actions relatives",-1.41,-1.338,-1.485,-15.488,-0.25,-0.205,-2.379,-0.17,0
+20:30:21,seance,vague1_nq.py,seance11 1re demi-heure agitee,-3.209,-1.613,-5.024,-16.686,-0.164,-0.449,-6.849,nan,0
+20:30:22,seance,vague1_nq.py,seance12 1re demi-heure gros volume,-1.217,-0.823,-1.665,-15.726,-0.068,-0.157,-4.169,1.132,0
+20:30:22,seance,vague1_nq.py,seance13 GEX bas suivre,4.184,5.863,2.244,-15.628,0.753,0.274,2.451,nan,0
+20:30:22,seance,vague1_nq.py,seance14 GEX haut contre,-2.786,-2.779,-2.777,-14.388,-0.855,-0.447,-5.163,nan,0
+20:30:22,seance,vague1_nq.py,seance15 ETF a levier,0.691,3.665,-2.688,-14.745,0.636,-0.216,-1.103,nan,0
+20:30:22,seance,vague1_nq.py,seance16 contrecoup derniere demi-heure,6.203,3.898,8.865,-19.825,0.472,0.835,4.685,nan,0
+20:30:22,seance,vague1_nq.py,seance17 annonce de 10h,-3.375,-3.857,-2.792,-15.17,-0.793,-0.328,-4.419,nan,0
+20:30:22,seance,vague1_nq.py,seance18 annonce de 8h30,-1.792,-3.369,0.069,-15.655,-0.623,0.032,-3.875,nan,0
+20:30:22,seance,vague1_nq.py,seance19 saisonnalite apprise,-3.747,-5.592,-1.549,-13.364,-1.032,-0.206,-10.536,nan,0
+20:30:22,seance,vague1_nq.py,seance20 meme demi-heure,-18.759,-24.507,-11.505,-22.74,-3.634,-1.339,-32.205,nan,0
+20:30:22,seance,vague1_nq.py,seance21 forte nuit confirmee,-0.441,2.181,-3.424,-15.721,0.33,-0.287,-1.314,nan,0
+20:30:22,seance,vague1_nq.py,seance22 l'Asie suit,-5.026,-5.617,-4.304,-20.458,-0.643,-0.467,-7.864,nan,0
+20:30:24,cot,vague1.py,COT M1 Pression de couverture (Basu-Miffre),1.07,-1.788,4.441,-14.621,-0.165,0.588,0.263,nan,0
+20:30:24,cot,vague1.py,COT M2 Prime de liquidité hebdo (Kang-Rouwenhorst-Tang),1.918,2.586,1.139,-12.66,0.354,0.159,-0.577,nan,0
+20:30:24,cot,vague1.py,"COT M3 Encombrement des spéculateurs, fort contre faible",-0.226,1.846,-2.591,-14.292,0.271,-0.301,-1.203,nan,0
+20:30:24,cot,vague1.py,COT M4 Intérêt ouvert et matières premières (Hong-Yogo),-6.491,-4.756,-8.45,-16.815,-0.571,-0.924,-7.042,0.79,0
+20:30:24,cot,vague1.py,COT M5 Intérêt ouvert matières premières contre obligations (Hong-Yogo),-2.222,-1.037,-3.574,-15.005,-0.112,-0.356,-2.27,-0.402,0
+20:30:24,cot,vague1.py,COT M6 Extrêmes des fonds managed money à contre-pied,-0.982,-0.298,-1.766,-14.325,-0.01,-0.263,-1.65,-1.583,0
+20:30:24,cot,vague1.py,COT M7 Concentration des 4 plus gros vendeurs,2.066,-1.73,6.563,-13.105,-0.172,0.807,1.298,nan,0
+20:30:24,cot,vague1.py,COT M8 Débouclage forcé (chute de l'intérêt ouvert),-0.91,-3.406,2.041,-12.905,-0.667,0.376,-1.609,-0.088,0
+20:30:24,cot,vague1.py,"COT A1 Spéculateurs sur le VIX, à contre-pied, sur SPY",0.428,0.546,0.289,-13.695,0.116,0.056,0.371,-0.026,0
+20:30:24,cot,vague1.py,COT A2 Suivre les dealers sur indices,-0.018,-0.605,0.665,-16.119,-0.05,0.074,-0.102,0.903,0
+20:30:24,cot,vague1.py,COT A3 Achat après réduction brutale des gérants,6.395,11.0,1.214,-17.414,1.322,0.197,6.269,-0.077,0
+20:30:24,cot,vague1.py,"COT A4 Désaccord gérants - fonds à levier, indices",-1.183,-1.255,-1.094,-17.039,-0.101,-0.152,-1.299,-0.192,0
+20:30:25,cot,vague1.py,"COT A5 Pression spéculative entre indices, 1 contre 1",4.454,5.294,3.466,-15.073,0.709,0.451,4.412,0.219,0
+20:30:25,cot,vague1.py,COT T1 Spéculateurs fed funds suivis sur le 2 ans (Piazzesi-Swanson),0.437,-1.497,2.704,-15.296,-0.304,0.348,0.246,0.196,0
+20:30:25,cot,vague1.py,COT T2 Suivre les dealers sur le Trésor,-3.746,-4.282,-3.097,-17.246,-0.575,-0.292,-4.328,-0.75,0
+20:30:25,cot,vague1.py,"COT T3 Gérants trop investis en durée, à contre-pied",-0.472,-0.843,-0.038,-15.414,-0.092,0.03,-0.759,-1.001,0
+20:30:25,cot,vague1.py,"COT D1 Pression spéculative entre devises, 2 contre 2",-4.636,-5.563,-3.523,-14.459,-0.725,-0.39,-6.053,0.375,0
+20:30:25,cot,vague1.py,COT D2 Devises encombrées à contre-pied,1.486,0.16,3.026,-16.069,0.042,0.421,0.604,-0.879,0
+20:30:25,flux,vague1.py,"F03 retour du change, 3 premières séances",2.657,2.517,2.805,-16.445,0.435,0.402,1.682,-0.511,0
+20:30:25,flux,vague1.py,"F04 change fin de mois, gain US > 3 %",1.372,1.721,0.961,-14.56,0.392,0.155,0.935,1.189,0
+20:30:25,flux,vague1.py,"F05 yen fin de trimestre, caisses japonaises",-2.619,-2.031,-3.283,-12.947,-0.532,-0.834,-2.77,0.048,0
+20:30:25,flux,vague1.py,F06 yen exercice japonais,-2.073,-3.099,-0.861,-14.278,-0.482,-0.091,-2.221,-0.256,0
+20:30:25,cot,vague1.py,"COT X1 Prime de liquidité hebdo, chacun pour soi, 25 marchés",-0.574,1.92,-3.412,-12.528,0.248,-0.436,-2.736,-0.417,0
+20:30:25,flux,vague1.py,"F07 devises, saison des dividendes",1.548,1.922,1.107,-13.089,0.478,0.222,1.47,-0.089,0
+20:30:25,cot,vague1.py,COT X2 Tendance 12 mois coupée si spéculateurs entassés,4.457,4.492,4.393,-15.038,0.746,0.603,3.026,0.29,0
+20:30:26,cot,vague1.py,COT X3 Indice COT des commerciaux (Briese),-1.502,-0.151,-3.046,-13.103,-0.014,-0.388,-2.278,-0.031,0
+20:30:26,cot,vague1.py,COT X4 Contre les petits porteurs,-1.452,-0.781,-2.219,-13.109,-0.157,-0.404,-2.141,0.381,0
+20:30:26,cot,vague1.py,"COT X5 Délaissés contre encombrés, toutes classes, 5 contre 5",-0.215,0.644,-1.203,-12.914,0.096,-0.135,-1.348,-0.435,0
+20:30:26,cot,vague1.py,COT X6 Tendance 12 mois confirmée par l'intérêt ouvert,2.728,0.834,4.931,-13.79,0.157,0.66,1.551,0.49,0
+20:30:26,cot,vague1.py,"COT X7 Appétit pour le risque des spéculateurs, sur SPY",-0.934,-0.804,-1.079,-17.614,-0.128,-0.127,-0.994,1.088,0
+20:30:29,flux,vague1.py,"F08 Banque de Norvège, sens",1.324,-0.183,3.079,-15.212,0.008,0.374,1.302,-0.205,0
+20:30:29,flux,vague1.py,"F09 Banque de Norvège, changement",0.325,-0.672,1.486,-13.518,-0.152,0.253,0.237,0.172,0
+20:30:29,flux,vague1.py,F10 rééquilibrage 60/40 hors Amérique,3.229,4.516,1.737,-14.272,0.688,0.258,0.596,0.367,0
+20:30:29,flux,vague1.py,F11 rééquilibrage entre régions,3.52,5.425,1.328,-14.009,0.743,0.182,3.027,0.036,0
+20:30:29,flux,vague1.py,F12 fonds indiciels japonais,1.401,2.708,-0.107,-12.581,0.687,-0.017,0.987,-0.133,0
+20:30:29,flux,vague1.py,F13 changement d'échéance des indices,1.619,5.702,-2.986,-17.135,0.762,-0.299,-0.329,0.32,0
+20:30:29,flux,vague1.py,F14 repondération de janvier BCOM/GSCI,-0.543,-0.663,-0.401,-12.333,-0.207,-0.088,-0.754,0.298,0
+20:30:29,flux,vague1.py,"F15 volatilité cible, gros jour sorti",0.814,1.215,0.346,-14.071,0.313,0.115,0.593,-0.406,0
+20:30:29,flux,vague1.py,"F16 municipales, saison",0.369,-0.212,1.042,-13.369,-0.015,0.161,-1.148,-0.918,0
+20:30:29,flux,vague1.py,"F17 CTA, suite du flux",-1.348,0.494,-3.45,-12.748,0.078,-0.572,-2.828,-0.472,0
+20:30:30,flux,vague1.py,"F18 ETF à levier, trop-plein du soir",-0.422,-1.565,0.917,-17.021,-0.247,0.216,-1.18,0.021,0
+20:30:30,flux,vague1.py,"F19 dividendes versés, gros jours",-1.755,0.848,-4.712,-14.928,0.186,-0.47,-2.638,0.356,0
+20:30:30,flux,vague1.py,"F20 fonds fermés municipaux, rebond de janvier",2.248,1.996,2.528,-16.826,0.448,0.443,1.494,1.597,0
+20:30:30,flux,vague1.py,"F21 ventes fiscales des fonds, novembre",-0.331,-2.177,1.84,-13.204,-0.439,0.324,-0.558,-0.071,0
+20:30:30,flux,vague1.py,F22 fin d'exercice australien,0.482,-0.36,1.46,-12.333,-0.055,0.342,0.15,0.324,0
+20:30:30,flux,vague1.py,F23 reconstitution du Russell,0.323,0.572,0.033,-12.306,0.207,0.012,-0.214,0.124,0
+20:30:30,flux,vague1.py,F24 fenêtre des rachats d'actions,-2.591,-1.847,-3.436,-17.605,-0.196,-0.312,-2.693,0.244,0
+20:30:30,flux,vague1.py,F25 anges déchus contre haut rendement,-0.496,1.385,-2.647,-13.528,0.223,-0.333,-2.526,nan,0
+20:31:24,options,vague1.py,TEMOIN toujours long SPY,5.62,6.002,5.149,-17.887,0.825,0.663,5.612,0.108,0
+20:31:24,options,vague1.py,TEMOIN toujours long TLT,1.19,3.85,-1.842,-14.787,0.522,-0.18,1.186,0.356,0
+20:31:24,options,vague1.py,TEMOIN toujours long GLD,2.797,-0.742,6.975,-13.636,-0.04,0.812,2.793,1.198,0
+20:31:24,options,vague1.py,01 GEX negatif : SPY long,1.849,1.817,1.874,-14.021,0.643,0.464,1.783,nan,0
+20:31:24,options,vague1.py,02 DIX eleve : SPY long,0.954,0.179,1.849,-13.236,0.108,0.496,0.879,nan,0
+20:31:24,options,vague1.py,03 gamma : suivre ou contrer SPY 1 jour,-4.66,-2.387,-7.236,-14.689,-0.424,-1.062,-5.703,nan,0
+20:31:24,options,vague1.py,04 zone de bruit selon GEX,7.433,4.667,10.636,-15.156,0.653,0.97,7.498,nan,0
+20:31:24,options,vague1.py,05 achat du soir selon GEX,0.564,0.565,0.56,-14.521,0.234,0.137,0.555,nan,0
+20:31:24,options,vague1.py,06 prime de variance S&P,3.21,3.046,3.38,-17.544,0.63,0.545,3.175,0.342,0
+20:31:24,options,vague1.py,07 prime de variance Tresor,0.497,1.177,-0.289,-14.542,0.232,-0.032,0.46,0.356,0
+20:31:24,options,vague1.py,08 prime de variance or,0.956,0.635,1.322,-13.858,0.186,0.242,0.931,nan,0
+20:31:25,options,vague1.py,09 prime de variance relative entre indices,-1.543,-0.29,-2.976,-13.99,-0.024,-0.355,-2.575,nan,0
+20:31:25,options,vague1.py,"10 assurance chere contre pas chere, 11 ETF",-0.244,3.585,-4.565,-15.538,0.392,-0.491,-1.562,nan,0
+20:31:25,options,vague1.py,11 prime de correlation,3.362,5.221,1.224,-13.287,1.029,0.266,3.326,1.27,0
+20:31:25,options,vague1.py,12 pic de VVIX : SPY long,1.347,0.774,2.006,-15.282,0.236,0.494,1.305,-0.464,0
+20:31:25,options,vague1.py,13 VIX9D > VIX : SPY long,1.65,2.053,1.176,-15.282,0.426,0.275,1.43,nan,0
+20:31:25,options,vague1.py,14 SKEW eleve : SPY long,0.961,1.337,0.521,-17.608,0.415,0.208,0.787,-0.346,0
+20:31:25,options,vague1.py,15 portage contrat VIX couvert (Simon-Campasano),1.384,4.058,-1.663,-12.366,0.803,-0.206,0.463,2.358,0
+20:31:26,options,vague1.py,16 ecart de calendrier VIX 1 contre 4,-8.595,-11.086,-5.576,-22.886,-1.214,-0.587,-13.317,1.998,0
+20:31:26,options,vague1.py,"17 prime de Cheng, contrat VIX couvert",8.742,13.264,3.647,-13.61,1.508,0.422,6.438,1.658,0
+20:31:26,options,vague1.py,18 put/call actions eleve : SPY long,2.136,2.197,2.053,-14.264,0.492,0.447,2.032,0.17,0
+20:31:26,options,vague1.py,19 calls des particuliers : SPLV contre SPHB,-2.136,-2.527,-1.668,-13.917,-0.547,-0.199,-2.809,nan,0
+20:31:26,options,vague1.py,20 ton des journaux suivi : SPY sinon IEF,2.941,3.971,1.742,-17.544,0.569,0.292,2.87,0.247,0
+20:31:26,options,vague1.py,21 ton des journaux a contre-pied : SPY long,1.382,-0.782,3.917,-12.333,-0.278,1.094,1.373,-0.104,0
+20:31:26,options,vague1.py,22 choc geopolitique : or long,0.256,-2.431,3.427,-14.109,-0.654,0.753,0.233,0.291,0
+20:31:26,options,vague1.py,23 choc geopolitique : SPY long,1.624,1.76,1.458,-16.092,0.501,0.327,1.595,-0.218,0
+20:31:26,options,vague1.py,24 incertitude politique elevee : SPY long,1.282,1.151,1.427,-16.29,0.354,0.345,1.254,0.136,0
+20:31:26,options,vague1.py,"25 ventes a decouvert FINRA, 16 secteurs",0.107,-0.021,0.256,-13.882,0.026,0.052,-0.899,nan,0
+20:31:28,apprentissage,B_run.py,ML secteurs ridge entraîné French 1926+,2.233,3.358,0.929,-15.827,0.474,0.172,1.545,0.18,0
+20:31:28,cot,vague2.py,"COT W1 Vrais producteurs, fort contre faible",2.371,0.281,4.809,-14.824,0.085,0.606,1.582,nan,0
+20:31:28,apprentissage,B_run.py,ML secteurs arbres entraîné French 1926+,2.273,3.015,1.407,-15.767,0.427,0.225,1.555,0.191,0
+20:31:28,cot,vague2.py,COT W2 Pression des écarts de calendrier (Gong),1.968,1.381,2.639,-14.216,0.22,0.358,1.264,nan,0
+20:31:28,apprentissage,B_run.py,ML pays ridge,2.158,2.315,1.965,-14.709,0.35,0.27,0.784,-0.139,0
+20:31:28,cot,vague2.py,COT W3 Ventes des fonds quand le VIX bondit,-2.016,-2.994,-0.862,-16.926,-0.324,-0.038,-2.811,0.484,0
+20:31:28,apprentissage,B_run.py,"ML classes d'actifs ridge, 25 ETF",0.509,-0.078,1.189,-16.712,0.085,0.231,-1.183,0.007,0
+20:31:29,cot,vague2.py,COT W4 Débouclage du basis trade sur le Trésor,0.847,1.394,0.211,-14.212,0.222,0.052,0.655,1.3,0
+20:31:29,apprentissage,B_run.py,ML avance-retard lasso entre secteurs,-3.491,0.681,-8.183,-16.023,0.123,-0.9,-4.711,0.402,0
+20:31:29,cot,vague2.py,COT W5 Intérêt ouvert des devises (Hong-Yogo),-5.187,-4.005,-6.521,-15.82,-0.515,-0.735,-5.992,0.635,0
+20:31:29,cot,vague2.py,"COT W6 Gérants contre petits porteurs, devises",-2.678,-2.831,-2.484,-16.556,-0.37,-0.257,-4.842,-0.205,0
+20:31:29,apprentissage,B_run.py,ML secteurs ridge hebdo,1.641,-0.529,4.18,-16.43,-0.017,0.558,0.357,0.34,0
+20:31:29,cot,vague2.py,COT W7 Mouvement de prix contre la foule,1.409,2.558,0.083,-13.369,0.637,0.051,-0.024,0.409,0
+20:31:29,cot,vague2.py,COT W8 Afflux de participants à contre-pied,-0.682,-2.587,1.562,-14.358,-0.32,0.227,-2.006,-0.503,0
+20:31:29,cot,vague2.py,"COT W9 Demande de levier entre indices, 1 contre 1",-0.72,-0.166,-1.355,-14.816,0.004,-0.142,-0.936,-0.455,0
+20:31:29,cot,vague2.py,"COT W10 Portage en yen trop chargé, sur SPY",0.902,0.071,1.866,-15.978,-0.014,0.383,0.862,-0.104,0
+20:31:33,taux,vague2.py,W1 retour après adjudication de TIPS,-0.436,-0.069,-0.858,-13.592,-0.013,-0.29,-0.644,-0.937,0
+20:31:33,taux,vague2.py,W2 portage connu des TIPS,0.453,0.574,0.309,-14.051,0.168,0.074,-0.887,nan,0
+20:31:33,taux,vague2.py,W3 essence et TIPS courts,1.768,-0.032,3.868,-13.503,-0.001,0.65,-0.042,nan,0
+20:31:33,taux,vague2.py,W4 pari contre la duration,-1.208,-1.622,-0.719,-15.103,-0.161,-0.054,-1.961,-0.042,0
+20:31:33,taux,vague2.py,W5 règlements du Trésor et actions,-2.51,-0.908,-4.335,-13.501,-0.309,-1.034,-3.043,0.253,0
+20:31:34,taux,vague2.py,W6 taux et secteurs,2.318,3.89,0.508,-15.98,0.518,0.085,1.798,0.758,0
+20:31:34,taux,vague2.py,W7 retour à 5 séances sur IEF,-0.415,-0.598,-0.199,-14.837,-0.074,0.025,-1.627,-0.138,0
+20:31:34,taux,vague2.py,W8 taux hypothécaire et constructeurs,0.017,1.844,-2.074,-13.294,0.264,-0.225,-0.388,-0.021,0
+20:31:34,taux,vague2.py,W9 liquidité et valeurs spéculatives,0.438,-0.983,2.099,-13.907,-0.109,0.245,-0.016,nan,0
+20:32:44,apprentissage,C_run.py,"ML Markov caché 2 états : S&P vendu, 10 ans acheté",-1.255,-0.579,-2.03,-12.34,-0.066,-0.216,-1.595,0.026,0
+20:32:44,apprentissage,C_run.py,"ML modèle à sauts : S&P vendu, 10 ans acheté",-2.083,0.325,-4.82,-12.802,0.063,-0.416,-2.154,0.566,0
+20:32:44,apprentissage,C_run.py,"ML taille par volatilité HAR, 6 actifs (écart)",-0.537,-1.444,0.524,-11.941,-0.327,0.047,-0.608,-0.221,0
+20:32:44,apprentissage,C_run.py,"ML taille par volatilité GARCH, 6 actifs (écart)",-1.384,-2.887,0.388,-12.77,-0.693,0.043,-1.41,-0.156,0
+20:32:44,apprentissage,C_run.py,ML taille du robot entier par volatilité prévue,-3.744,4.401,-12.677,-13.398,0.767,-1.443,-4.283,-1.465,0
+20:32:45,apprentissage,C_run.py,ML méta ridge : taille des 7 stratégies,2.627,0.459,5.157,-17.211,0.035,0.373,2.104,0.483,0
+20:32:45,apprentissage,C_run.py,ML méta arbres : taille des 7 stratégies,-1.035,1.772,-4.223,-18.687,0.235,-0.297,-1.441,0.878,0
+20:32:45,apprentissage,C_run.py,ML méta volatilité : taille des 7 stratégies,-10.681,-5.458,-16.506,-11.358,-0.708,-1.33,-12.262,-1.301,0
+20:32:46,options,vague2.py,26 zone de bruit selon VIX9D/VIX3M,3.345,4.838,1.619,-14.953,0.663,0.188,3.327,nan,0
+20:32:46,options,vague2.py,27 CONTROLE zone de bruit selon VIX seul,4.488,5.42,3.394,-14.839,0.639,0.34,4.545,0.187,0
+20:32:46,options,vague2.py,28 fin de mois obligations selon VXTLT,-0.206,1.743,-2.434,-16.045,0.503,-0.435,-0.446,-0.393,0
+20:32:46,options,vague2.py,29 reequilibrage 60/40 selon VIX,-2.273,-1.476,-3.18,-12.8,-0.368,-0.487,-2.554,0.452,0
+20:32:46,options,vague2.py,30 Dual Momentum selon correlation implicite,-1.491,-2.264,-0.58,-15.608,-0.203,0.039,-1.606,-0.615,0
+20:32:46,options,vague2.py,31 contrat VIX couvert selon put/call VIX,-2.596,-3.007,-2.102,-14.485,-0.573,-0.264,-4.302,-0.259,0
+20:32:46,options,vague2.py,"32 contrat VIX couvert, vendu apres un choc",-0.192,-1.819,1.718,-16.961,-0.282,0.313,-0.594,-0.747,0
+20:32:46,options,vague2.py,33 ton des journaux : IEF long ou vendu,0.733,-0.012,1.596,-14.825,0.032,0.217,0.431,0.257,0
+20:32:46,options,vague2.py,34 prime de variance : credit HYG couvert IEF,0.607,1.393,-0.302,-15.098,0.332,0.041,0.436,0.548,0
+20:32:46,options,vague2.py,35 assurance krach si contrat VIX bon marche,1.91,2.266,1.488,-12.366,0.634,0.273,1.655,nan,1
+20:32:49,articles,vague1a.py,A1 corrélation des secteurs qui accélère : SPY vendu,-0.691,-0.716,-0.659,-12.333,-0.24,-0.164,-0.755,0.324,0
+20:32:49,articles,vague1a.py,"A2 momentum 13 ETF, court filtré par corrélation",4.865,4.801,4.912,-15.919,0.741,0.644,4.681,0.522,0
+20:32:49,articles,vague1a.py,"A3 repli de 2 jours au-dessus de la moyenne 200 j, 6 ETF",2.945,6.669,-1.269,-17.796,0.968,-0.052,1.515,0.692,0
+20:32:49,articles,vague1a.py,A4 SPY le lendemain d'un stress avec Trésor en hausse,1.597,1.508,1.69,-14.824,0.492,0.522,1.092,0.22,0
+20:32:49,articles,vague1a.py,A5 or quand or et Trésor 7-10 ans montent sur 12 mois,2.386,0.314,4.803,-14.062,0.123,0.781,2.376,1.159,0
+20:32:49,articles,vague1a.py,"A6a ETF du Trésor classés au milieu, achat seul",1.021,4.144,-2.523,-14.541,0.579,-0.235,0.931,0.708,0
+20:32:49,articles,vague1a.py,A6b ETF du Trésor classés au milieu contre les six,-0.71,0.266,-1.83,-15.492,0.088,-0.124,-2.22,-0.339,0
+20:32:49,articles,vague1a.py,"A10 HAA : TIP en alerte, 4 meilleurs ETF sur 8",4.963,4.591,5.366,-15.377,0.665,0.584,4.804,0.418,0
+20:32:49,articles,vague1a.py,A12 60/40 piloté par la corrélation actions-obligations,4.779,6.105,3.237,-17.271,0.859,0.42,4.775,0.491,0
+20:33:10,seance,vague1_fx.py,seance04 gotobi,8.693,9.926,7.24,-13.176,1.721,1.112,6.802,nan,0
+20:33:10,seance,vague1_fx.py,seance05 apres fixing Tokyo,1.551,5.222,-2.601,-14.468,0.804,-0.302,-3.445,nan,0
+20:33:10,seance,vague1_fx.py,seance06 W des fixings,-4.844,-1.712,-8.382,-14.824,-0.234,-0.987,-14.599,nan,0
+20:33:11,seance,vague1_fx.py,seance07 fixing Londres fin de mois,0.702,2.144,-0.955,-12.306,0.921,-0.282,0.307,nan,0
+20:33:11,seance,vague1_fx.py,seance08 apres fixing fin de mois,1.464,3.987,-1.414,-15.813,1.212,-0.212,1.072,nan,0
+20:33:12,seance,vague1_fx.py,seance23 cassure de Londres,-2.201,-1.873,-2.568,-13.851,-0.253,-0.274,-7.493,nan,0
+20:33:12,seance,vague1_fx.py,seance24 monnaies locales,-4.268,-2.218,-6.593,-13.881,-0.322,-0.771,-12.001,nan,0
+20:33:19,articles,vague1b.py,"A7 tendance 12 et 2 mois dosée aux retournements, 35 ETF",1.584,1.447,1.735,-14.731,0.26,0.249,0.899,0.457,0
+20:33:19,articles,vague1b.py,"A14 asymétrie : acheter la négative, vendre la positive",1.299,-2.018,5.222,-13.984,-0.237,0.632,-0.627,0.312,0
+20:33:19,articles,vague1b.py,A15 pays : faible bêta avec levier contre fort bêta,-1.035,-0.027,-2.189,-15.055,0.022,-0.222,-1.931,0.318,0
+20:33:19,articles,vague1b.py,A16 Trésor : échéances courtes avec levier contre longues,-1.059,0.141,-2.433,-13.919,0.066,-0.229,-1.506,nan,0
+20:34:25,articles,vague1c.py,"A8 tendance économique : croissance, inflation, dollar, taux, humeur",3.84,0.576,7.673,-16.499,0.123,0.949,3.708,0.27,0
+20:34:26,entreprises,v1_annonces.py,"[entreprises] E1 prime annonce, mois",-0.094,0.441,-0.712,-13.674,0.076,-0.069,-3.027,0.237,0
+20:34:27,entreprises,v1_annonces.py,"[entreprises] E2 prime annonce, semaine",-1.836,-3.019,-0.439,-15.282,-0.388,-0.013,-6.244,0.393,0
+20:34:27,articles,vague1c.py,A9a régimes semblables : six facteurs Ken French (indicatif),3.024,4.918,0.846,-16.616,0.756,0.17,2.755,0.803,0
+20:34:27,articles,vague1c.py,A9b régimes semblables : facteurs en ETF,2.352,3.859,0.615,-15.781,0.607,0.162,2.209,0.417,0
+20:34:29,entreprises,v1_annonces.py,"[entreprises] E3 prime annonce, volume concentré",-0.3,0.096,-0.756,-15.375,0.036,-0.053,-3.228,0.541,0
+20:34:30,entreprises,v1_annonces.py,[entreprises] E4 retardataires vendus,-1.953,-0.701,-3.382,-13.67,-0.063,-0.323,-3.195,-0.716,0
+20:34:32,entreprises,v1_annonces.py,[entreprises] E5 volume fort contre faible avant annonce,-3.723,-3.089,-4.436,-15.316,-0.395,-0.461,-8.217,-0.877,0
+20:34:41,articles,vague1c.py,"A11 SACEVS : SPY, LQD ou TLT selon la prime la plus sous-évaluée",3.957,5.923,1.695,-17.105,0.839,0.29,3.952,0.107,0
+20:34:50,entreprises,v1_annonces_etf.py,[entreprises] E6 ETF de secteur avant leurs annonces,-3.671,-3.047,-4.371,-13.659,-0.359,-0.484,-4.552,0.009,0
+20:34:50,entreprises,v1_annonces_etf.py,[entreprises] E7 SPY seulement en saison de résultats,0.936,1.027,0.825,-15.123,0.338,0.258,0.879,-0.054,0
+20:34:50,apprentissage,E_run.py,"ML réseau DMN sur tendance, 25 ETF",-1.304,-1.108,-1.523,-13.155,-0.245,-0.311,-3.09,0.031,0
+20:34:51,entreprises,v1_annonces_etf.py,[entreprises] E8 SPY seulement fenêtre de rachats ouverte,1.248,2.312,0.019,-17.605,0.488,0.104,1.197,0.136,0
+20:34:51,apprentissage,E_run.py,"ML réseau DMN, bêta actions et obligations retiré",-2.029,-1.96,-2.098,-12.788,-0.483,-0.449,-3.808,0.008,0
+20:35:14,matieres,vague1.py,"M01 gaz, niveau des stocks",0.456,-0.123,1.127,-15.054,0.017,0.157,0.238,nan,0
+20:35:14,matieres,vague1.py,"M02 gaz, surprise hebdo, suite",1.247,4.132,-2.034,-14.45,0.558,-0.201,0.86,nan,0
+20:35:14,matieres,vague1.py,"M03 gaz, équilibre corrigé météo",1.308,-2.074,5.308,-14.861,-0.233,0.607,1.05,nan,0
+20:35:14,matieres,vague1.py,"M04 gaz, révision prévision météo",1.516,1.453,1.581,-12.51,0.652,0.415,1.136,nan,1
+20:35:14,matieres,vague1.py,"M05 gaz, vendre la peur météo",-1.689,-2.368,-0.889,-13.566,-0.883,-0.174,-1.812,nan,0
+20:35:14,matieres,vague1.py,"M06 FCG-XLE, stocks de gaz 4 sem",4.861,4.116,5.698,-13.883,0.542,0.673,3.984,nan,0
+20:35:14,matieres,vague1.py,"M07 pétrole, niveau des stocks",1.418,3.278,-0.716,-15.301,0.405,-0.039,1.085,-0.751,0
+20:35:14,matieres,vague1.py,"M08 pétrole, tendance des stocks",2.037,2.913,1.018,-16.013,0.406,0.133,1.615,-0.157,0
+20:35:14,matieres,vague1.py,M09 essence et distillat rares contre brut,-2.356,-4.836,0.591,-14.375,-0.632,0.093,-3.024,-0.604,0
+20:35:14,matieres,vague1.py,"M10 USO-BNO, stocks Cushing",-2.323,-0.487,-4.416,-15.111,-0.03,-0.419,-4.199,nan,0
+20:35:14,matieres,vague1.py,"M11 raffineurs-XLE, stocks produits",0.502,1.817,-1.01,-15.375,0.266,-0.072,-0.117,0.098,0
+20:35:14,matieres,vague1.py,"M12 raffineurs-XLE, marge retour moyenne",-4.161,-4.33,-3.941,-12.69,-0.783,-0.614,-4.577,-0.996,0
+20:35:14,matieres,vague1.py,"M13 XOP-SPY, stocks 4 sem",1.538,1.486,1.589,-14.703,0.221,0.201,1.004,-0.257,0
+20:35:14,matieres,vague1.py,M14 portage réel UNG/UNL USO/USL,2.121,6.156,-2.433,-13.666,0.826,-0.279,1.452,-0.157,0
+20:35:14,matieres,vague1.py,M15 stocks LME 63 j,-0.03,-2.761,3.198,-16.246,-0.315,0.392,-0.602,0.738,0
+20:35:14,matieres,vague1.py,M16 cuivre comptant contre 3 mois,-1.497,-5.054,2.746,-17.907,-0.526,0.334,-1.899,nan,0
+20:35:14,matieres,vague1.py,"M17 cuivre, enquête Chine",-0.17,-0.393,0.089,-14.487,-0.016,0.039,-0.567,nan,0
+20:35:14,matieres,vague1.py,"M18 WASDE, suite de la révision",-4.207,-5.102,-3.133,-14.526,-0.634,-0.334,-5.221,nan,0
+20:35:14,matieres,vague1.py,"M19 WASDE, niveau des stocks",0.911,-0.771,2.876,-14.533,-0.068,0.349,0.241,nan,0
+20:35:14,matieres,vague1.py,"M20 WASDE, prime du jour",-3.409,-5.871,-0.474,-13.374,-1.141,-0.052,-4.724,nan,0
+20:35:14,matieres,vague1.py,"M21 état des cultures, suite",-1.378,-2.327,-0.261,-15.485,-0.273,-0.012,-2.042,nan,0
+20:35:14,matieres,vague1.py,M22 vendre la peur de la sécheresse,-0.459,-1.978,1.324,-12.528,-0.653,0.219,-0.581,nan,0
+20:35:14,matieres,vague1.py,M23 El Niño,4.218,3.176,5.405,-15.164,0.414,0.581,3.659,nan,0
+20:35:14,matieres,vague1.py,M24 panier théorie du stockage,-1.807,-3.288,-0.058,-15.457,-0.409,0.031,-2.646,-0.709,0
+20:35:14,matieres,vague1.py,"M25 XLU-XLP, degrés-jours",1.146,-0.289,2.816,-15.306,-0.017,0.341,0.048,-0.059,0
+20:36:52,seance,gotobi1.py,seance04b gotobi donnees completees,10.82,12.856,8.458,-13.176,1.726,1.261,8.696,1.323,0
+20:36:52,seance,gotobi1.py,seance26 gotobi le retour,3.632,4.174,2.988,-14.922,0.613,0.422,1.507,1.405,0
+20:37:18,seance,gotobi2.py,CONTROLE gotobi regle,10.82,12.856,8.458,-13.176,1.726,1.261,8.696,1.323,0
+20:37:18,seance,gotobi2.py,CONTROLE gotobi entree 22:00,8.324,9.666,6.748,-14.795,1.364,0.901,6.403,0.906,0
+20:37:18,seance,gotobi2.py,CONTROLE gotobi entree 23:00,10.837,11.418,10.114,-13.767,1.553,1.397,8.784,1.105,0
+20:37:18,seance,gotobi2.py,CONTROLE gotobi entree 02:00,10.563,13.833,6.83,-12.843,1.975,1.136,8.332,1.223,0
+20:37:18,seance,gotobi2.py,CONTROLE gotobi entree 04:00,7.658,10.976,3.88,-12.819,1.868,0.715,5.401,1.337,1
+20:37:18,seance,gotobi2.py,CONTROLE gotobi sortie 09:30,7.762,9.075,6.222,-12.52,1.268,1.002,5.654,0.942,1
+20:37:18,seance,gotobi2.py,CONTROLE gotobi sortie 09:45,8.983,10.425,7.293,-13.032,1.452,1.149,6.866,1.094,0
+20:37:18,seance,gotobi2.py,CONTROLE gotobi sortie 10:05,6.791,9.394,3.807,-13.214,1.27,0.57,4.734,0.855,0
+20:37:18,seance,gotobi2.py,CONTROLE gotobi sortie 10:15,5.901,8.846,2.54,-13.904,1.195,0.388,3.872,0.691,0
+20:37:18,seance,gotobi2.py,CONTROLE gotobi execution 5 min plus tard (entree+sortie),7.682,10.147,4.848,-12.609,1.388,0.759,5.59,1.101,1
+20:37:18,seance,gotobi2.py,CONTROLE gotobi lendemain ouvre,1.902,0.236,3.841,-13.702,0.065,0.629,-0.095,0.017,0
+20:37:18,seance,gotobi2.py,CONTROLE gotobi veille ouvree,-0.421,2.106,-3.297,-16.055,0.326,-0.455,-2.417,0.241,0
+20:37:19,seance,gotobi2.py,CONTROLE gotobi placebo 3-8-13-18-23-28,0.158,1.952,-1.895,-14.584,0.396,-0.288,-1.435,-0.026,0
+20:37:20,seance,gotobi2.py,CONTROLE gotobi sans fin de mois,11.076,13.106,8.717,-12.487,1.84,1.458,9.295,1.431,1
+20:37:21,seance,gotobi2.py,CONTROLE gotobi fin de mois seule,-0.17,-0.179,-0.159,-13.142,-0.072,-0.047,-0.508,0.104,0
+20:37:22,seance,gotobi2.py,CONTROLE gotobi report au jour suivant,8.098,7.996,8.172,-13.176,1.384,1.343,6.014,0.666,0
+20:37:30,seance,gotobi2.py,"CONTROLE gotobi vrai bid/ask FXCM + 0,4 pb de commission",9.18,10.349,7.798,-13.175,1.785,1.193,8.418,nan,0
+20:37:30,seance,gotobi2.py,CONTROLE gotobi sans les 5 meilleurs jours,9.363,10.475,8.044,-13.176,1.696,1.217,9.363,1.285,0
+20:37:30,seance,gotobi2.py,CONTROLE gotobi risque 2%,5.147,5.597,4.601,-12.384,1.705,1.31,4.074,1.339,1
+20:37:30,seance,gotobi2.py,CONTROLE gotobi risque 3%,7.496,8.427,6.39,-12.639,1.725,1.266,5.924,1.332,1
+20:37:30,seance,gotobi2.py,CONTROLE gotobi risque 4%,9.388,10.933,7.581,-12.717,1.728,1.24,7.468,1.314,1
+20:37:43,matieres,vague2.py,"V01 élan de la marge, raffineurs US-XLE",3.169,1.291,5.349,-14.908,0.203,0.6,2.369,0.919,0
+20:37:43,matieres,vague2.py,"V02 élan de la marge, raffineurs hors US-IXC",-0.628,-3.308,2.543,-13.708,-0.405,0.297,-2.203,0.143,0
+20:37:43,matieres,vague2.py,"V03 canicule prévue, maïs et soja",-1.658,-0.97,-2.444,-12.347,-0.274,-0.324,-2.699,nan,0
+20:37:43,matieres,vague2.py,"V04 révision météo, FCG-XLE",-2.42,-2.691,-2.091,-12.809,-1.318,-0.472,-3.804,nan,0
+20:37:43,matieres,vague2.py,"V05 équilibre gazier, producteurs-XLE",5.18,1.073,10.023,-12.178,0.168,1.134,4.698,nan,0
+20:37:43,matieres,vague2.py,V06 panier de toutes les règles de suite,1.353,0.73,2.069,-14.436,0.134,0.269,-0.568,0.164,0
+20:37:43,matieres,vague2.py,"V07 pluie au Brésil, café et sucre",-1.71,-3.26,0.12,-15.747,-0.387,0.05,-2.321,0.482,0
+20:37:43,matieres,vague2.py,"V08 demande de carburants, USO",2.237,0.703,4.017,-12.392,0.109,0.438,1.875,0.302,0
+20:37:43,matieres,vague2.py,"V09 production US, USO",-1.415,0.57,-3.678,-15.34,0.088,-0.356,-1.8,0.311,0
+20:37:43,matieres,vague2.py,"V10 tonnes de GLD, or",1.763,-0.108,3.946,-13.894,0.011,0.47,1.093,0.693,0
+20:37:54,flux,vague2.py,"G01 réserves de change, poids fixes",-4.321,-3.376,-5.388,-14.944,-0.432,-0.593,-5.144,-0.182,0
+20:37:54,flux,vague2.py,G02 multi-actifs à poids fixes,1.115,2.247,-0.19,-12.977,0.549,-0.018,0.046,-0.005,0
+20:37:54,flux,vague2.py,"G03 indices équipondérés, 3e vendredi",0.864,-0.243,2.151,-12.421,-0.048,0.39,0.543,-0.113,0
+20:37:55,flux,vague2.py,"G04 actifs des particuliers, rebond de janvier",3.69,2.018,5.622,-12.855,0.453,0.907,3.154,0.94,0
+20:37:55,flux,vague2.py,G05 fonds fermés municipaux après la panique,-0.963,-2.143,0.423,-14.486,-0.481,0.096,-1.561,-1.104,0
+20:37:55,flux,vague2.py,G06 vagues d'émissions d'entreprises,-1.255,-0.112,-2.564,-12.832,-0.044,-0.777,-1.947,0.068,0
+20:37:55,flux,vague2.py,G07 fins d'année fiscale étrangères,-0.746,1.198,-2.965,-12.681,0.345,-0.575,-1.24,0.201,0
+20:37:55,flux,vague2.py,G08 convexité des prêts immobiliers,-0.612,-0.443,-0.803,-12.473,-0.087,-0.147,-0.973,-0.27,0
+20:37:55,flux,vague2.py,G09 fin de mois Italie et zone euro,2.305,3.461,0.967,-14.066,0.469,0.17,0.631,-0.302,0
+20:38:08,articles,vague1c.py,"A13 ETF spécialisés récents vendus, risque couvert",1.467,5.37,-2.94,-14.307,0.695,-0.286,-1.548,-0.51,0
+20:38:26,apprentissage,W2_run.py,ML2 méta Markowitz conditionnel,-6.312,-2.763,-10.311,-14.184,-0.512,-0.938,-7.572,-1.076,0
+20:38:26,apprentissage,W2_run.py,ML2 zone plus grosse quand le Nasdaq va bouger (HAR 1 j),2.559,0.578,4.866,-14.839,0.138,0.67,2.09,0.642,0
+20:38:26,apprentissage,W2_run.py,"ML2 zone, soir, pensions selon la volatilité prévue",3.127,-1.731,8.915,-17.591,-0.15,0.867,1.752,0.417,0
+20:38:26,apprentissage,W2_run.py,ML2 moyenne des 6 classements croisés,1.859,2.927,0.622,-15.177,0.439,0.172,-0.073,0.155,0
+20:38:26,apprentissage,W2_run.py,"ML2 secteurs ridge sans bêta, French 1926+",1.418,5.034,-2.674,-16.143,0.714,-0.253,0.535,-0.022,0
+20:38:26,apprentissage,W2_run.py,ML2 experts pondérés (Hedge) sur les 7 stratégies,-15.438,-14.131,-16.863,-23.257,-1.18,-1.026,-15.751,-0.309,0
+20:38:26,apprentissage,W2_run.py,"ML2 régression à signes imposés, 5 actifs",0.455,0.182,0.77,-18.039,0.027,0.112,0.086,0.431,0
+20:38:26,apprentissage,W2_run.py,"ML2 prime du VIX prévue, VIXY",5.639,7.016,4.035,-23.466,0.646,0.377,4.806,nan,0
+20:39:01,seance,vague2.py,"seance27 nuit europeenne apres vente, VIX>20",4.729,7.579,1.476,-16.499,1.006,0.199,3.197,nan,0
+20:39:01,seance,vague2.py,seance31 matinee europeenne contre,-1.036,-1.962,0.052,-18.583,-0.235,0.016,-2.617,nan,0
+20:39:12,seance,vague2.py,"seance30 GEX bas suivre, S&P",1.103,3.187,-1.281,-16.727,0.46,-0.051,-0.42,nan,0
+20:39:22,seance,vague2.py,seance28 stocks de petrole,-0.629,-5.7,5.473,-14.407,-0.631,0.636,-1.537,nan,0
+20:39:24,seance,vague2.py,seance29 trou du dimanche devises,-0.45,0.091,-1.071,-13.073,0.083,-0.462,-0.832,nan,0
+20:40:00,articles,vague2.py,"B1 élan macro entre pays : devise, taux courts, actions",0.396,-0.255,1.151,-14.029,0.003,0.19,-1.076,0.578,0
+20:40:00,articles,vague2.py,B2 Trésor 7-10 ans seulement si corrélation négative avec SPY,0.797,2.894,-1.602,-15.41,0.407,-0.202,0.783,0.383,0
+20:40:01,articles,vague2.py,B3 dispersion forte : valeur ; faible : élan des secteurs,-2.383,-2.002,-2.81,-14.3,-0.211,-0.325,-3.072,0.106,0
+20:40:01,articles,vague2.py,B4 tendance 12 mois sur 32 marchés négligés,-0.185,0.307,-0.754,-15.34,0.089,-0.032,-2.851,0.511,0
+20:40:01,articles,vague2.py,B5 tendance 12 mois sur 19 écarts entre actifs,-3.377,-4.665,-1.846,-15.536,-0.607,-0.142,-6.43,-0.041,0
+20:40:02,articles,vague2.py,"B6 tendance 3 mois, jamais acheteuse d'actions",1.091,1.122,1.048,-16.574,0.175,0.128,0.075,0.192,0
+20:40:02,articles,vague2.py,B7 EEM contre SPY selon le dollar sur 12 mois,2.913,3.7,1.991,-17.133,0.502,0.264,2.483,0.326,0
+20:40:54,entreprises,v1_divid.py,[entreprises] D1 mois de dividende,-4.156,-4.251,-4.021,-14.99,-0.81,-0.511,-9.089,-0.614,0
+20:40:55,entreprises,v1_divid.py,[entreprises] D2 cinq séances avant détachement,-11.243,-16.212,-5.117,-21.434,-2.339,-0.558,-20.887,-0.764,0
+20:40:59,entreprises,v1_inities.py,[entreprises] I1 achats groupés de dirigeants,-4.101,-6.061,-1.764,-14.318,-0.744,-0.185,-5.492,0.571,0
+20:41:04,entreprises,v1_inities.py,"[entreprises] I2 dirigeants opportunistes, achat contre vente",-6.494,-6.343,-6.631,-16.412,-0.771,-0.682,-13.094,0.483,0
+20:41:13,entreprises,v1_inities.py,[entreprises] I3 SPY quand les dirigeants achètent plus,2.052,0.744,3.567,-14.293,0.228,0.762,2.04,-0.182,0
+20:41:14,entreprises,v1_inities.py,[entreprises] I4 secteurs où les dirigeants achètent,0.292,-1.044,1.854,-14.631,-0.127,0.223,-0.176,-0.068,0
+20:41:45,entreprises,v1_indices.py,"[entreprises] S1 entrées au S&P 500, annonce puis effet",-2.299,-4.847,0.729,-13.717,-1.722,0.117,-2.736,-1.039,0
+20:41:45,entreprises,v1_indices.py,[entreprises] S2 sorties du S&P 500 gardées 252 séances,-2.027,-2.359,-1.628,-15.725,-0.278,-0.146,-2.33,0.157,0
+20:41:46,entreprises,v1_indices.py,"[entreprises] S3 scissions, mois 2 à 13",2.076,-2.475,7.499,-18.248,-0.271,0.833,1.641,0.297,0
+20:41:46,entreprises,v1_indices.py,[entreprises] S4 CSD contre MDY,0.379,-0.69,1.624,-14.807,-0.054,0.198,-0.126,-0.566,0
+20:41:47,entreprises,v1_depots.py,[entreprises] F1 dépôts en retard vendus,-2.143,-5.795,2.224,-19.312,-0.698,0.247,-3.585,-0.457,0
+20:41:48,entreprises,v1_depots.py,[entreprises] F2 comptes non fiables ou dépréciation vendus,-3.139,-3.356,-2.867,-13.797,-0.421,-0.282,-5.989,-1.044,0
+20:41:48,entreprises,v1_depots.py,[entreprises] F3 activistes 13D achetés,-4.145,-3.589,-4.764,-16.335,-0.443,-0.488,-5.383,-0.754,0
+20:41:56,verif,taille.py,"VERIF gotobi refait, risque 3%, frais 1.0 pb",6.552,8.066,4.789,-12.606,1.623,0.933,4.928,1.278,1
+20:41:56,verif,taille.py,"VERIF gotobi refait, risque 3%, frais 1.4 pb",5.9,7.493,4.052,-12.62,1.514,0.795,3.64,1.178,1
+20:41:56,verif,taille.py,"VERIF gotobi refait, risque 5%, frais 1.0 pb",9.421,12.18,6.257,-12.977,1.634,0.936,7.273,1.278,0
+20:41:56,verif,taille.py,"VERIF gotobi refait, risque 5%, frais 1.4 pb",8.559,11.371,5.338,-12.998,1.533,0.805,5.574,1.18,0
+20:42:24,entreprises,v1_comptes.py,"[entreprises] C1 rachats contre émissions, vraie date de dépôt",0.802,1.237,0.295,-22.306,0.174,0.031,0.065,nan,0
+20:42:25,entreprises,v1_comptes.py,[entreprises] C2 accruals bas contre hauts,0.942,2.061,-0.349,-15.49,0.313,-0.001,0.149,nan,0
+20:42:26,entreprises,v1_comptes.py,"[entreprises] C3 marge brute sur actif, haut contre bas",-0.379,0.644,-1.554,-14.257,0.093,-0.157,-0.851,nan,0
+20:47:22,entreprises,v2_titres.py,[entreprises] V1 saisonnalité des bénéfices,-2.114,-2.771,-1.336,-13.665,-0.491,-0.128,-3.783,nan,0
+20:47:23,entreprises,v2_titres.py,[entreprises] V2 acquéreurs en actions après clôture,-2.52,-3.244,-1.66,-17.666,-0.384,-0.145,-3.878,-0.129,0
+20:47:24,entreprises,v2_titres.py,[entreprises] V3 acquéreurs en actions vendus au S-4,-2.542,-4.43,-0.303,-12.929,-0.595,-0.003,-5.516,0.028,0
+20:47:25,entreprises,v2_titres.py,[entreprises] V4 dividendes relevés contre baissés,0.533,-0.17,1.349,-15.24,0.005,0.183,-0.846,-0.079,0
+20:47:27,entreprises,v2_titres.py,[entreprises] V5 rapports en avance contre en retard,0.134,-1.462,2.004,-16.501,-0.187,0.27,-1.951,0.053,0
+20:47:28,entreprises,v2_titres.py,[entreprises] V6 8-K du vendredi soir vendus,-1.494,-1.937,-0.968,-14.647,-0.235,-0.054,-3.847,-0.185,0
+20:48:12,entreprises,v2_etf.py,"[entreprises] V8 premiers publieurs par secteur, ETF",-2.076,3.088,-7.849,-19.585,0.417,-0.781,-2.885,-0.106,0
+20:48:16,entreprises,v2_etf.py,[entreprises] V9 retards de dépôt : SPY contre IWM,-0.306,-0.56,-0.009,-15.57,-0.045,0.01,-0.76,0.149,0
+20:48:16,entreprises,v2_etf.py,[entreprises] V10 offre d'actions : IWN contre IWO,0.846,-1.598,3.721,-17.826,-0.193,0.425,0.268,0.303,0
+20:53:10,src,partA.py,"yen T0 temoin gotobi original, risque 5%, 1 pb, sans financement",10.82,12.856,8.458,-13.176,1.726,1.261,8.696,1.323,0
+20:53:10,src,partA.py,"yen T0b temoin gotobi, 1,4 pb, financement, risque 3%",7.603,8.066,7.031,-12.637,1.656,1.389,5.404,1.441,1
+20:53:10,src,partA.py,"yen T0c temoin gotobi, 1,4 pb, SANS financement, risque 3%",6.865,7.879,5.668,-12.653,1.619,1.13,4.677,1.231,1
+20:53:11,src,partA.py,yen E1 deficit commercial,6.295,7.757,4.591,-12.637,1.798,1.221,4.876,0.636,1
+20:53:11,src,partA.py,yen E2 yen en baisse,7.216,7.13,7.276,-12.637,1.535,1.527,5.557,0.46,1
+20:53:11,src,partA.py,yen E3 ecart de taux < 2 pts,6.304,9.114,3.092,-12.637,1.683,1.136,4.816,0.905,1
+20:53:11,src,partA.py,yen E4 pas encore achete,6.205,7.893,4.248,-13.031,1.586,0.863,4.929,0.757,0
+20:53:11,src,partA.py,yen E5 grands jours,4.481,4.176,4.809,-13.416,0.835,1.032,3.117,1.204,0
+20:53:49,src,partA.py,yen E6 gotobi couvert par EURUSD,7.179,7.453,6.826,-12.562,1.544,1.357,4.22,1.379,1
+20:54:09,fixings,vague1.py,"F01 or, vendre avant le fixing de 15h",-0.377,0.69,-1.604,-14.521,0.11,-0.181,-4.088,1.576,0
+20:54:09,fixings,vague1.py,"F02 or, acheter après le fixing de 15h",-2.97,-4.092,-1.637,-16.501,-0.512,-0.142,-7.555,1.405,0
+20:54:09,fixings,vague1.py,"F03 or, fixing du matin vendre puis acheter",-4.47,-1.177,-8.188,-17.668,-0.136,-0.927,-14.907,1.594,0
+20:54:09,fixings,vague1.py,"F04 or, contre le déséquilibre du fixing de 15h",-1.057,1.967,-4.488,-14.609,0.328,-0.476,-2.855,-1.063,0
+20:54:09,fixings,vague1.py,"F05 argent, fixing de midi vendre puis acheter",1.867,4.595,-1.242,-16.395,0.634,-0.103,-10.814,0.489,0
+20:54:09,fixings,vague1.py,"F06 or, acheter avant les benchmarks de Shanghai",-1.828,-0.473,-3.376,-12.541,-0.168,-0.346,-8.297,nan,0
+20:54:09,fixings,vague1.py,"F07 or, acheter pendant l'Asie",7.124,3.64,11.191,-16.36,0.497,1.285,3.96,1.938,0
+20:54:09,fixings,vague1.py,"F08 or, vendre pendant Londres et COMEX",0.943,2.486,-0.829,-13.176,0.331,-0.095,-0.674,-0.514,0
+20:54:09,fixings,vague1.py,"F09 or, fixing de fin de mois contre le gain du mois",0.422,-0.522,1.521,-13.368,-0.078,0.242,0.062,-1.198,0
+20:54:10,fixings,vague1.py,"F10 or, retour après le fixing de fin de mois",0.237,-0.114,0.644,-14.801,0.015,0.085,-0.048,0.08,0
+20:54:10,fixings,vague1.py,"F11 or, avant les fêtes indiennes",-0.848,-2.586,1.198,-14.737,-0.667,0.246,-1.145,1.63,0
+20:54:10,fixings,vague1.py,"F12 or, avant le Nouvel An chinois",1.783,2.274,1.208,-12.333,0.771,0.221,1.476,nan,1
+20:54:10,fixings,vague1.py,"F13 or, aimant du prix rond à l'expiration",0.73,1.272,0.101,-12.333,0.491,0.046,0.425,-0.851,0
+20:54:10,fixings,vague1.py,"F14 or, avant puis après l'expiration",-0.233,-4.118,4.397,-14.112,-0.674,0.639,-0.63,0.299,0
+20:54:10,fixings,vague1.py,"F15 WTI, retour après le règlement",-4.776,-10.871,2.676,-14.824,-1.411,0.288,-7.808,nan,0
+20:54:10,fixings,vague1.py,"F16 Brent, retour après le règlement",-5.834,-10.554,-0.101,-16.0,-1.365,0.001,-9.43,nan,0
+20:54:10,fixings,vague1.py,"F17 or et argent, retour après le règlement",2.163,1.799,2.572,-13.744,0.295,0.373,-0.223,0.64,0
+20:54:10,fixings,vague1.py,"F18 WTI, suivre les ETF à levier avant le règlement",-2.595,0.281,-5.854,-15.801,0.062,-0.511,-5.613,nan,0
+20:54:10,fixings,vague1.py,"F19 argent, suivre les ETF à levier avant leur valorisation",-1.975,-4.623,1.171,-17.879,-0.736,0.139,-6.57,0.164,0
+20:54:10,fixings,vague1.py,"F20 WTI, roll des indices 5e-9e jour vendre puis acheter",-0.181,-2.053,2.019,-16.193,-0.223,0.193,-3.304,nan,0
+20:54:10,fixings,vague1.py,"F21 WTI, règlement de fin de mois contre le gain du mois",-0.588,-0.815,-0.322,-15.305,-0.062,-0.001,-1.208,nan,0
+20:54:10,fixings,vague1.py,"F22 Brent, retour après la fenêtre Platts de Londres",-3.553,-4.563,-2.349,-18.517,-0.539,-0.232,-6.056,nan,0
+20:54:10,fixings,vague1.py,"F23 Brent, retour après la fenêtre Platts de Singapour",-0.118,2.898,-3.542,-13.794,0.369,-0.342,-3.099,nan,0
+20:54:10,fixings,vague1.py,"F24 EURUSD, retour après le fixing BCE",-0.952,-3.263,1.778,-13.279,-0.689,0.411,-2.686,nan,0
+20:54:56,src,partB.py,yen N1 NISA debut de mois,1.689,2.203,1.087,-14.795,0.662,0.267,0.806,0.024,0
+20:54:56,src,partB.py,yen N2 NISA janvier,-0.459,-1.034,0.214,-12.333,-0.398,0.091,-0.756,0.209,0
+20:54:56,src,partB.py,"yen N3 fonds toshin forts, hors gotobi",0.022,-0.784,0.961,-12.333,-0.243,0.196,-1.709,0.397,0
+20:54:56,src,partB.py,yen N4 fin d'exercice,-1.474,-0.787,-2.259,-13.845,-0.16,-0.436,-1.584,0.199,0
+20:54:56,src,partB.py,yen N5 dividendes verses aux etrangers,1.385,1.093,1.716,-14.471,0.319,0.391,1.297,0.152,0
+20:54:56,src,partB.py,yen N6 coupons du Tresor US,-1.797,-1.813,-1.768,-14.412,-0.451,-0.366,-1.98,0.021,0
+20:54:56,src,partB.py,yen N7 veille de long conge,1.665,2.658,0.514,-12.374,0.615,0.197,1.264,0.768,0
+20:54:56,src,partB.py,yen N9 swap du mercredi,1.551,0.042,3.308,-12.622,0.061,0.778,1.11,-0.084,0
+20:55:18,fixings,vague2.py,"S1 or, Orient moins Occident",4.538,4.1,5.02,-14.678,0.563,0.608,1.787,0.572,0
+20:55:18,fixings,vague2.py,"S2 or, l'Asie achète les baisses",2.407,1.038,3.992,-18.537,0.157,0.525,0.242,1.251,0
+20:55:18,fixings,vague2.py,"S3 or, avant les congés chinois d'octobre",-0.644,-0.475,-0.836,-18.682,-0.049,-0.144,-0.952,0.871,0
+20:55:18,fixings,vague2.py,"S4 argent, avant le Nouvel An chinois",-0.956,-0.871,-1.049,-16.535,-0.201,-0.054,-1.663,nan,0
+20:55:18,fixings,vague2.py,"S5 argent, rebond après vente forcée au fixing de midi",2.72,6.26,-1.291,-13.34,1.02,-0.099,-0.176,0.751,0
+20:55:18,fixings,vague2.py,"S6 devises, retour après le règlement CME de 15h",-0.768,-0.626,-0.928,-12.927,-0.4,-0.421,-2.183,nan,0
+20:55:18,fixings,vague2.py,"S7 WTI, retour après les minutes du règlement",-6.362,-9.315,-2.804,-13.893,-1.421,-0.368,-10.156,nan,0
+20:55:22,src,partC.py,yen N8 purge -1% en 60 min,0.067,0.629,-0.582,-17.048,0.137,-0.056,-0.102,0.492,0
+20:55:23,src,partC.py,yen C1 gotobi panier de croix,2.464,2.983,1.852,-13.318,0.668,0.364,-0.145,0.384,0
+20:55:23,src,partC.py,yen C2 impot australien,-3.804,-3.589,-4.031,-13.301,-0.898,-0.687,-4.833,-0.149,0
+20:55:23,src,partC.py,yen R1 retour 9h55-11h55 gotobi,1.347,1.599,1.049,-13.984,0.307,0.291,-1.492,1.093,0
+20:55:23,src,partC.py,"yen R2 retour du dollar, panier, tous les jours",-0.402,1.324,-2.376,-12.968,0.319,-0.472,-7.222,1.054,0
+20:55:23,src,partC.py,yen R3 retour des croix gotobi,-1.357,-0.759,-2.04,-13.415,-0.119,-0.447,-5.068,-0.027,0
+20:55:56,fixings,controles.py,CONTROLE F12 règle,1.783,2.274,1.208,-12.333,0.771,0.221,1.476,nan,1
+20:55:56,fixings,controles.py,CONTROLE sans les 5 meilleurs jours,0.329,1.782,-1.34,-13.683,0.685,-0.244,0.329,nan,0
+20:55:56,fixings,controles.py,CONTROLE F12 un jour plus tard,1.743,1.44,2.084,-12.531,0.476,0.454,1.435,nan,1
+20:55:56,fixings,controles.py,CONTROLE F12 exécution 5 min plus tard,1.601,2.284,0.806,-12.808,0.784,0.149,1.295,nan,0
+20:55:56,fixings,controles.py,CONTROLE F12 5 jours avant,0.561,0.656,0.448,-12.333,0.307,0.19,0.407,nan,0
+20:55:56,fixings,controles.py,CONTROLE F12 7 jours avant,0.843,0.919,0.751,-12.333,0.389,0.207,0.628,nan,0
+20:55:56,fixings,controles.py,CONTROLE F12 15 jours avant,3.02,3.793,2.115,-16.05,1.06,0.288,2.556,nan,0
+20:55:56,fixings,controles.py,CONTROLE F12 20 jours avant,4.492,5.063,3.811,-14.348,1.266,0.499,3.878,nan,0
+20:55:56,fixings,controles.py,CONTROLE F12 09:30-15:30,2.135,2.312,1.919,-12.333,0.892,0.361,1.823,nan,1
+20:55:56,fixings,controles.py,CONTROLE F12 10:00-15:30,1.219,1.951,0.369,-12.333,0.806,0.09,0.908,nan,0
+20:55:56,fixings,controles.py,CONTROLE F12 08:30-15:30,1.134,2.106,0.011,-14.028,0.668,0.034,0.83,nan,0
+20:55:56,fixings,controles.py,CONTROLE F12 09:00-15:00,1.271,2.384,-0.014,-13.062,0.889,0.03,0.966,nan,0
+20:55:56,fixings,controles.py,CONTROLE F12 09:00-16:00,1.113,1.074,1.152,-12.968,0.353,0.22,0.806,nan,0
+20:55:56,fixings,controles.py,CONTROLE F12 09:00-14:15,1.151,2.242,-0.109,-12.57,0.87,0.016,0.844,nan,0
+20:55:56,fixings,controles.py,CONTROLE F12 témoin : séances 11 à 20 avant,2.745,2.753,2.72,-12.333,1.023,0.41,2.436,nan,1
+20:55:57,fixings,controles.py,CONTROLE F17 règle,2.163,1.799,2.572,-13.744,0.295,0.373,-0.223,0.64,0
+20:55:57,fixings,controles.py,CONTROLE sans les 5 meilleurs jours,0.829,1.29,0.291,-13.744,0.22,0.07,0.829,0.64,0
+20:55:57,fixings,controles.py,CONTROLE F17 or seul,2.007,0.28,4.017,-13.528,0.061,0.537,0.337,-0.159,0
+20:55:57,fixings,controles.py,CONTROLE F17 argent seul,2.211,3.241,1.016,-15.152,0.436,0.133,-0.887,1.336,0
+20:55:57,fixings,controles.py,CONTROLE F17 exécution 5 min plus tard,0.774,-0.628,2.41,-14.01,-0.075,0.351,-1.588,-0.299,0
+20:55:57,fixings,controles.py,CONTROLE F17 signal de la veille,-1.464,-2.394,-0.368,-15.501,-0.424,-0.034,-3.791,-0.005,0
+20:55:57,fixings,controles.py,"CONTROLE F17 seuil 0,75",1.232,1.198,1.265,-14.316,0.178,0.181,-2.272,1.299,0
+20:55:57,fixings,controles.py,"CONTROLE F17 seuil 1,25",1.092,0.347,1.953,-14.53,0.076,0.322,-0.517,0.465,0
+20:55:57,fixings,controles.py,"CONTROLE F17 seuil 1,5",0.951,0.263,1.746,-13.337,0.061,0.321,-0.15,0.011,0
+20:55:57,fixings,controles.py,CONTROLE F17 pression 30 min,1.836,1.046,2.745,-14.849,0.179,0.404,-0.595,0.375,0
+20:55:57,fixings,controles.py,CONTROLE F17 pression 45 min,2.173,1.795,2.599,-14.732,0.285,0.375,-0.188,0.85,0
+20:55:57,fixings,controles.py,CONTROLE F17 pression 90 min,0.891,-0.614,2.648,-13.571,-0.073,0.392,-1.4,1.246,0
+20:55:57,fixings,controles.py,CONTROLE F17 sortie 1 h,2.067,3.4,0.527,-14.884,0.621,0.096,-0.765,1.74,0
+20:55:57,fixings,controles.py,CONTROLE F17 sortie 1 h 30,1.343,1.52,1.131,-13.583,0.258,0.169,-1.195,0.847,0
+20:55:57,fixings,controles.py,CONTROLE F17 sortie 3 h,1.937,1.625,2.287,-15.003,0.259,0.317,-0.342,0.122,0
+20:55:57,fixings,controles.py,CONTROLE F17 témoin à 10:30 (pas de règlement),-0.79,1.446,-3.34,-13.225,0.253,-0.393,-2.807,-0.631,0
+20:55:57,fixings,controles.py,CONTROLE F17 témoin à 11:30 (pas de règlement),-3.126,1.349,-8.149,-19.272,0.254,-0.711,-5.341,-0.368,0
+20:55:57,fixings,controles.py,CONTROLE F17 témoin à 12:30 (pas de règlement),0.064,-0.26,0.439,-15.794,-0.009,0.079,-2.169,1.265,0
+20:55:57,fixings,controles.py,CONTROLE F17 témoin à 14:30 (pas de règlement),-4.488,-5.132,-3.709,-17.267,-0.848,-0.432,-6.681,0.414,0
+20:56:03,rendezvous,vague1.py,rdv01 pic du 3e vendredi,4.14,5.484,2.58,-13.097,0.785,0.357,3.329,nan,0
+20:56:03,rendezvous,vague1.py,"rdv02 reglement du VIX, contre",-1.483,-2.052,-0.811,-12.558,-0.528,-0.192,-1.951,nan,0
+20:56:03,rendezvous,vague1.py,"rdv03 grands soirs de cloture, contre",0.08,0.069,0.092,-15.207,0.035,0.042,-0.25,-0.725,0
+20:56:03,rendezvous,vague1.py,"rdv04 pensions, derniere heure du mois",-0.662,-1.166,-0.071,-12.79,-0.406,-0.006,-1.02,-0.348,0
+20:56:03,rendezvous,vague1.py,"rdv05 pensions, le lendemain",2.416,5.23,-0.79,-15.414,0.742,-0.05,2.083,0.723,0
+20:56:03,rendezvous,vague1.py,rdv06 premiere seance du mois,4.338,5.645,2.818,-17.367,0.757,0.343,3.47,nan,0
+20:56:04,rendezvous,vague1.py,rdv07 accrochage aux prix ronds,-2.157,-0.746,-3.766,-17.107,-0.149,-0.394,-4.0,nan,0
+20:56:04,rendezvous,vague1.py,rdv08 desequilibres de cloture suivis,0.382,-1.378,2.445,-12.293,-0.301,0.525,-2.241,-0.208,0
+20:56:04,rendezvous,vague1.py,rdv09 rachats permis 9h35-15h50,-3.444,-4.995,-1.6,-16.416,-0.62,-0.149,-6.267,-0.634,0
+20:56:04,rendezvous,vague1.py,"rdv10 Fed, conference contre",-0.578,-1.879,0.948,-12.785,-0.726,0.131,-0.74,nan,0
+20:56:04,rendezvous,vague1.py,"rdv11 Fed, le lendemain contre",-1.852,-0.952,-2.879,-15.254,-0.134,-0.425,-2.153,nan,0
+20:56:04,rendezvous,vague1.py,"rdv12 inflation et emploi, contre a l'ouverture",2.071,0.324,4.105,-13.936,0.065,0.521,1.623,nan,0
+20:56:04,rendezvous,vague1.py,"rdv13 adjudications longues, avant/apres, Nasdaq",-3.517,-4.553,-2.282,-13.459,-0.694,-0.21,-4.812,nan,0
+20:56:04,rendezvous,vague1.py,"rdv14 reaction a l'adjudication suivie, Nasdaq",-0.574,0.102,-1.351,-12.333,0.038,-0.181,-0.866,nan,0
+20:56:04,rendezvous,vague1.py,"rdv15 appels de marge, achat a 11h",0.34,-1.223,2.17,-18.141,-0.041,0.244,-0.712,0.848,0
+20:56:04,rendezvous,vague1.py,rdv16 baisse du lundi achetee a 10h31,2.716,0.987,4.723,-13.172,0.166,0.661,1.879,-1.431,0
+20:56:04,rendezvous,vague1.py,"rdv17 retour de long week-end, contre",0.06,0.769,-0.758,-12.621,0.235,-0.147,-0.21,nan,0
+20:56:04,rendezvous,vague1.py,"rdv18 jours d'impot, vendeur",-0.714,-0.996,-0.383,-13.657,-0.182,-0.069,-1.155,-0.681,0
+20:56:04,rendezvous,vague1.py,rdv19 course au cash de fin de mois,4.665,3.558,5.925,-16.009,0.565,0.75,4.059,-0.431,0
+20:56:04,rendezvous,vague1.py,"rdv20 marquage de fin de mois, Nasdaq",-2.911,-4.348,-1.206,-13.985,-0.722,-0.19,-3.708,nan,0
+20:56:04,rendezvous,vague1.py,"rdv21 calls couverts 11h30-13h30, Nasdaq",1.959,2.053,1.839,-13.158,0.608,0.332,1.388,nan,0
+20:56:22,fixings,controles2.py,CONTROLE F07 Asie règle,7.124,3.64,11.191,-16.36,0.497,1.285,3.96,1.938,0
+20:56:22,fixings,controles2.py,CONTROLE sans les 5 meilleurs jours,5.819,1.981,10.328,-16.36,0.308,1.213,5.819,1.938,0
+20:56:22,fixings,controles2.py,CONTROLE F07 Asie risque 3 %,4.291,2.225,6.684,-14.767,0.497,1.285,2.419,1.938,0
+20:56:22,fixings,controles2.py,CONTROLE F07 Asie risque 2 %,2.866,1.497,4.446,-13.962,0.497,1.285,1.626,1.938,0
+20:56:22,fixings,controles2.py,CONTROLE F07 Asie risque 1 %,1.435,0.755,2.218,-13.15,0.497,1.285,0.82,1.938,0
+20:56:22,fixings,controles2.py,CONTROLE S1 Orient-Occident règle,4.538,4.1,5.02,-14.678,0.563,0.608,1.787,0.572,0
+20:56:22,fixings,controles2.py,CONTROLE sans les 5 meilleurs jours,3.499,2.777,4.317,-14.678,0.403,0.528,3.499,0.572,0
+20:56:22,fixings,controles2.py,CONTROLE S1 Orient-Occident risque 3 %,2.755,2.491,3.045,-13.743,0.563,0.608,1.118,0.572,0
+20:56:22,fixings,controles2.py,CONTROLE S1 Orient-Occident risque 2 %,1.847,1.671,2.041,-13.275,0.563,0.608,0.76,0.572,0
+20:56:22,fixings,controles2.py,CONTROLE S1 Orient-Occident risque 1 %,0.929,0.841,1.026,-12.805,0.563,0.608,0.387,0.572,0
+20:56:22,fixings,controles2.py,CONTROLE F07 5 min plus tard,6.061,2.814,9.853,-16.778,0.389,1.131,2.934,1.561,0
+20:56:22,fixings,controles2.py,CONTROLE F07 19:00-15:30,5.618,2.85,8.839,-16.702,0.397,0.987,2.443,1.412,0
+20:56:22,fixings,controles2.py,CONTROLE F07 20:00-15:30,3.963,2.018,6.217,-16.303,0.289,0.73,0.664,1.079,0
+20:56:22,fixings,controles2.py,CONTROLE F07 18:05-15:00,7.342,4.706,10.391,-16.255,0.624,1.195,4.019,2.068,0
+20:56:22,fixings,controles2.py,CONTROLE F07 18:05-16:00,5.445,1.337,10.285,-16.883,0.212,1.19,2.459,1.547,0
+20:56:22,fixings,controles2.py,CONTROLE F07 argent,-1.553,-5.45,3.107,-16.699,-0.7,0.403,-5.621,2.089,0
+20:56:22,fixings,controles2.py,CONTROLE S1 5 min plus tard,4.286,3.963,4.636,-14.914,0.545,0.562,1.518,0.827,0
+20:56:22,fixings,controles2.py,CONTROLE S1 Asie dès 19:00,4.223,3.814,4.672,-14.733,0.525,0.561,1.431,0.418,0
+20:56:22,fixings,controles2.py,CONTROLE S1 Asie jusqu'à 15:00,4.296,4.219,4.362,-14.617,0.578,0.53,1.569,0.526,0
+20:56:22,fixings,controles2.py,CONTROLE S1 Occident dès 8:30,5.047,4.152,6.057,-14.827,0.573,0.73,2.267,0.467,0
+20:56:22,fixings,controles2.py,CONTROLE S1 Occident dès 9:00,4.978,4.229,5.82,-15.063,0.586,0.702,2.159,0.634,0
+20:56:22,fixings,controles2.py,CONTROLE S1 Occident jusqu'à 13:00,4.141,3.983,4.301,-15.189,0.551,0.522,1.33,0.715,0
+20:56:22,fixings,controles2.py,CONTROLE S1 Occident jusqu'à 15:00 NY,3.809,4.361,3.154,-14.76,0.595,0.382,1.164,0.676,0
+20:56:22,fixings,controles2.py,CONTROLE S1 argent,-0.384,-1.785,1.259,-13.724,-0.242,0.182,-4.083,0.292,0
+20:56:35,src,vague2.py,yen E7 gotobi marche calme,4.118,4.555,3.591,-12.637,0.935,0.751,2.396,0.901,1
+20:56:35,src,vague2.py,yen E8 gotobi yen historiquement faible,6.592,6.466,6.701,-12.843,1.476,1.241,4.754,0.149,0
+20:56:35,src,vague2.py,yen V1 jeudi apres le swap,1.08,-0.172,2.536,-12.333,-0.328,0.698,0.121,-1.373,0
+20:56:35,src,vague2.py,"yen V2 pic du fixing, contre",-0.392,0.016,-0.861,-12.459,0.019,-0.477,-1.662,-0.926,0
+20:57:00,src,controles.py,yen CONTROLE T0b regle,7.603,8.066,7.031,-12.637,1.656,1.389,5.404,1.441,1
+20:57:00,src,controles.py,yen CONTROLE T0b lendemain ouvre,1.61,0.182,3.27,-12.604,0.063,0.712,-0.494,0.046,0
+20:57:00,src,controles.py,yen CONTROLE T0b entree 23h veille,7.29,6.968,7.621,-12.881,1.478,1.468,5.295,1.206,0
+20:57:00,src,controles.py,yen CONTROLE T0b entree 2h,7.758,9.391,5.858,-12.825,1.883,1.194,5.276,1.379,1
+20:57:00,src,controles.py,yen CONTROLE T0b sortie 09:45,6.547,6.62,6.426,-12.45,1.393,1.328,4.321,1.188,1
+20:57:00,src,controles.py,yen CONTROLE T0b sortie 09:50,6.511,6.873,6.059,-12.54,1.45,1.24,4.283,1.193,1
+20:57:00,src,controles.py,yen CONTROLE T0b sortie 09:56,6.421,7.436,5.224,-12.604,1.532,1.048,4.237,1.336,1
+20:57:00,src,controles.py,yen CONTROLE T0b sortie 10:05,4.893,5.853,3.765,-12.776,1.208,0.746,2.768,0.978,1
+20:57:00,src,controles.py,yen CONTROLE T0b sortie moyenne 9h50-9h55,7.194,7.515,6.785,-12.539,1.571,1.359,4.978,1.345,1
+20:57:00,src,controles.py,yen CONTROLE T0b frais 1.4 pb,7.603,8.066,7.031,-12.637,1.656,1.389,5.404,1.441,1
+20:57:00,src,controles.py,yen CONTROLE T0b frais 2.8 pb,5.404,6.16,4.508,-12.687,1.281,0.91,1.095,1.088,1
+20:57:00,src,controles.py,yen CONTROLE T0b frais 4.2 pb,3.235,4.278,2.022,-12.737,0.901,0.424,-3.099,0.729,0
+20:57:00,src,controles.py,yen CONTROLE T0b sans les 5 meilleurs jours,6.688,6.665,6.679,-12.637,1.586,1.346,6.688,1.405,1
+20:57:12,fixings,controles4.py,"CONTROLE F07 au prix du vrai contrat (-1,1 pb)",3.648,0.292,7.593,-16.561,0.076,0.897,0.552,1.503,0
+20:57:12,fixings,controles4.py,"CONTROLE S1 au prix du vrai contrat (-1,8 pb)",2.06,1.669,2.503,-14.794,0.236,0.314,-0.648,0.284,0
+20:57:55,rendezvous,diag19.py,DIAG rdv19 décalée de -1 séance(s) plus tôt,-4.056,-0.93,-7.589,-15.499,-0.142,-0.984,-4.631,-0.169,0
+20:57:55,rendezvous,diag19.py,DIAG rdv19 décalée de 1 séance(s) plus tôt,0.364,0.829,-0.175,-13.81,0.148,0.011,-0.219,0.896,0
+20:57:55,rendezvous,diag19.py,DIAG rdv19 décalée de 2 séance(s) plus tôt,-3.551,-2.617,-4.609,-18.252,-0.334,-0.717,-4.116,-0.246,0
+20:57:55,rendezvous,diag19.py,DIAG rdv19 décalée de 3 séance(s) plus tôt,2.101,1.594,2.677,-16.671,0.274,0.4,1.503,-0.603,0
+20:57:56,rendezvous,diag19.py,DIAG rdv19 sur le Nasdaq,4.023,2.977,5.217,-16.224,0.453,0.636,3.455,nan,0
+20:57:56,rendezvous,diag19.py,DIAG rdv19 risque 3 %,2.762,2.039,3.587,-14.481,0.518,0.751,2.395,-0.431,0
+20:57:56,rendezvous,diag19.py,DIAG rdv19 risque 2 %,1.851,1.369,2.4,-13.724,0.518,0.751,1.607,-0.431,0
+20:57:56,rendezvous,diag19.py,DIAG rdv01 1e vendredi (placebo),-2.452,-0.104,-5.122,-16.882,0.012,-0.602,-3.218,nan,0
+20:57:56,rendezvous,diag19.py,DIAG rdv01 2e vendredi (placebo),-0.782,-1.533,0.099,-14.422,-0.234,0.044,-1.561,nan,0
+20:57:56,rendezvous,diag19.py,DIAG rdv01 4e vendredi (placebo),-2.587,-2.193,-3.029,-19.019,-0.341,-0.338,-3.303,nan,0
+20:57:56,rendezvous,diag19.py,DIAG rdv01 sur le Nasdaq,7.304,7.437,7.111,-13.016,1.011,0.806,6.484,nan,0
+20:57:56,rendezvous,diag19.py,DIAG rdv01 une séance plus tard,-4.516,-4.278,-4.766,-20.719,-0.411,-0.561,-5.274,nan,0
+20:57:56,rendezvous,diag19.py,DIAG rdv01 risque 3 %,2.579,3.437,1.579,-12.306,0.762,0.346,2.05,nan,1
+20:58:43,rendezvous,ctrl01.py,CTRL rdv01 Nasdaq règle,7.304,7.437,7.111,-13.016,1.011,0.806,6.484,nan,0
+20:58:43,rendezvous,ctrl01.py,CTRL rdv01 Nasdaq exécution 1 min plus tard (9h31),6.315,7.067,5.419,-13.252,0.951,0.654,5.497,nan,0
+20:58:43,rendezvous,ctrl01.py,CTRL rdv01 Nasdaq exécution 5 min plus tard,5.855,6.617,4.95,-14.068,0.926,0.566,5.013,nan,0
+20:58:43,rendezvous,ctrl01.py,CTRL rdv01 Nasdaq bascule à 9h00,7.316,7.228,7.378,-12.766,1.024,0.835,6.49,nan,1
+20:58:43,rendezvous,ctrl01.py,CTRL rdv01 Nasdaq bascule à 9h15,7.079,7.48,6.58,-12.663,1.036,0.738,6.254,nan,1
+20:58:43,rendezvous,ctrl01.py,CTRL rdv01 Nasdaq bascule à 9h45,2.882,3.97,1.618,-14.873,0.599,0.239,2.047,nan,0
+20:58:43,rendezvous,ctrl01.py,CTRL rdv01 Nasdaq bascule à 10h00,2.218,3.399,0.851,-15.045,0.518,0.141,1.389,nan,0
+20:58:43,rendezvous,ctrl01.py,CTRL rdv01 Nasdaq sortie 12h,5.365,5.384,5.314,-12.584,0.75,0.649,4.44,nan,1
+20:58:43,rendezvous,ctrl01.py,CTRL rdv01 Nasdaq sortie 14h,5.988,7.088,4.697,-13.089,0.981,0.555,5.104,nan,0
+20:58:43,rendezvous,ctrl01.py,CTRL rdv01 Nasdaq sortie 15h,6.436,6.802,5.98,-12.529,0.935,0.657,5.58,nan,1
+20:58:43,rendezvous,ctrl01.py,CTRL rdv01 Nasdaq entrée 15h jeudi,6.297,6.617,5.894,-13.709,0.895,0.721,5.508,nan,0
+20:58:43,rendezvous,ctrl01.py,CTRL rdv01 Nasdaq entrée 18h05 jeudi,7.024,6.238,7.896,-13.335,0.887,0.851,6.203,nan,0
+20:58:43,rendezvous,ctrl01.py,CTRL rdv01 Nasdaq entrée 2h vendredi,7.242,6.314,8.279,-12.306,0.852,0.843,6.364,nan,1
+20:58:43,rendezvous,ctrl01.py,CTRL rdv01 Nasdaq 2e vendredi,-0.76,0.072,-1.715,-14.413,0.034,-0.176,-1.53,nan,0
+20:58:43,rendezvous,ctrl01.py,CTRL rdv01 Nasdaq 4e vendredi,-2.823,-2.019,-3.735,-19.431,-0.241,-0.412,-3.536,nan,0
+20:58:43,rendezvous,ctrl01.py,CTRL rdv01 Nasdaq une séance plus tard,-3.786,-3.46,-4.142,-17.385,-0.452,-0.409,-4.537,nan,0
+20:58:43,rendezvous,ctrl01.py,CTRL rdv01 Nasdaq sans les 5 meilleurs,5.377,6.072,4.548,-13.016,0.892,0.607,4.581,nan,0
+20:58:43,rendezvous,ctrl01.py,CTRL rdv01 Nasdaq risque 3 %,4.465,4.596,4.29,-12.306,1.027,0.806,3.971,nan,1
+20:58:43,rendezvous,ctrl01.py,CTRL rdv01 Nasdaq risque 2 %,2.98,3.064,2.868,-12.306,1.027,0.806,2.653,nan,1
+20:58:43,rendezvous,ctrl01.py,CTRL rdv01 S&P règle,4.14,5.484,2.58,-13.097,0.785,0.357,3.329,nan,0
+20:58:43,rendezvous,ctrl01.py,CTRL rdv01 S&P exécution 1 min plus tard (9h31),3.526,5.331,1.447,-13.43,0.778,0.216,2.717,0.255,0
+20:58:43,rendezvous,ctrl01.py,CTRL rdv01 S&P exécution 5 min plus tard,3.032,4.586,1.238,-13.743,0.712,0.183,2.221,0.145,0
+20:58:43,rendezvous,ctrl01.py,CTRL rdv01 S&P bascule à 9h00,3.842,4.93,2.575,-13.719,0.756,0.365,3.038,nan,0
+20:58:43,rendezvous,ctrl01.py,CTRL rdv01 S&P bascule à 9h15,3.498,4.874,1.905,-13.632,0.726,0.274,2.694,nan,0
+20:58:43,rendezvous,ctrl01.py,CTRL rdv01 S&P bascule à 9h45,0.687,2.069,-0.903,-13.71,0.348,-0.114,-0.12,-0.141,0
+20:58:43,rendezvous,ctrl01.py,CTRL rdv01 S&P bascule à 10h00,-0.647,-0.433,-0.891,-15.191,-0.04,-0.12,-1.446,-0.662,0
+20:58:44,rendezvous,ctrl01.py,CTRL rdv01 S&P sortie 12h,2.671,4.295,0.799,-12.598,0.625,0.14,1.801,nan,0
+20:58:44,rendezvous,ctrl01.py,CTRL rdv01 S&P sortie 14h,3.674,6.041,0.964,-12.61,0.857,0.153,2.829,nan,0
+20:58:44,rendezvous,ctrl01.py,CTRL rdv01 S&P sortie 15h,3.616,5.146,1.847,-12.736,0.732,0.254,2.779,nan,1
+20:58:44,rendezvous,ctrl01.py,CTRL rdv01 S&P entrée 15h jeudi,3.526,5.251,1.537,-14.298,0.732,0.233,2.744,nan,0
+20:58:44,rendezvous,ctrl01.py,CTRL rdv01 S&P entrée 18h05 jeudi,4.071,4.83,3.178,-12.999,0.74,0.409,3.276,nan,0
+20:58:44,rendezvous,ctrl01.py,CTRL rdv01 S&P entrée 2h vendredi,4.408,5.364,3.287,-12.883,0.794,0.425,3.56,nan,0
+20:58:44,rendezvous,ctrl01.py,CTRL rdv01 S&P 2e vendredi,-0.782,-1.533,0.099,-14.422,-0.234,0.044,-1.561,nan,0
+20:58:44,rendezvous,ctrl01.py,CTRL rdv01 S&P 4e vendredi,-2.587,-2.193,-3.029,-19.019,-0.341,-0.338,-3.303,nan,0
+20:58:44,rendezvous,ctrl01.py,CTRL rdv01 S&P une séance plus tard,-4.516,-4.278,-4.766,-20.719,-0.411,-0.561,-5.274,nan,0
+20:58:44,rendezvous,ctrl01.py,CTRL rdv01 S&P sans les 5 meilleurs,2.655,4.388,0.66,-13.097,0.663,0.12,1.867,nan,0
+20:58:44,rendezvous,ctrl01.py,CTRL rdv01 S&P risque 3 %,2.579,3.437,1.579,-12.306,0.762,0.346,2.05,nan,1
+20:58:44,rendezvous,ctrl01.py,CTRL rdv01 S&P risque 2 %,1.717,2.273,1.066,-12.306,0.75,0.346,1.362,nan,1
+20:59:34,rendezvous,vague2.py,"rdv23 course au cash, 6 places etrangeres",-1.704,-2.514,-0.749,-20.019,-0.222,-0.021,-3.77,0.221,0
+20:59:34,rendezvous,vague2.py,"rdv24 course au cash, calendrier de l'article",1.499,1.064,1.996,-14.927,0.215,0.341,1.196,0.594,0
+20:59:34,rendezvous,vague2.py,rdv25 assignations du lundi,0.352,-0.68,1.553,-16.404,-0.093,0.323,-0.13,0.109,0
+20:59:34,rendezvous,vague2.py,"rdv26 les 21 regles ensemble, sans tri",1.258,0.272,2.401,-13.976,0.087,0.379,-2.625,-0.444,0
+21:00:06,rendezvous,fin01.py,"CTRL rdv01 Nasdaq risque 3 %, exécution 9h31",3.873,4.366,3.284,-12.306,0.966,0.654,3.379,nan,1
+21:00:06,rendezvous,fin01.py,"CTRL rdv01 Nasdaq risque 3 %, bascule 9h15",4.326,4.606,3.98,-12.306,1.047,0.738,3.827,nan,1
+21:00:06,rendezvous,fin01.py,"CTRL rdv01 Nasdaq risque 3 %, bascule 9h45",1.805,2.494,1.001,-12.873,0.611,0.236,1.293,nan,0
+21:00:06,rendezvous,fin01.py,"CTRL rdv01 S&P risque 3 %, exécution 9h31",2.202,3.345,0.878,-12.436,0.76,0.204,1.674,0.255,1
+21:00:06,rendezvous,fin01.py,"CTRL rdv01 S&P risque 3 %, bascule 9h15",2.215,2.996,1.305,-12.559,0.683,0.292,1.687,nan,1
+21:00:06,rendezvous,fin01.py,"CTRL rdv01 S&P risque 3 %, bascule 9h45",0.486,1.357,-0.519,-12.754,0.338,-0.111,-0.054,-0.141,0
+21:00:31,rendezvous,etf01.py,"CTRL rdv01 vrai ETF SPY, ouverture et clôture officielles, risque 3 %",2.551,2.291,2.839,-12.306,0.557,0.567,2.149,nan,1
+21:00:31,rendezvous,etf01.py,"CTRL rdv01 vrai ETF SPY, ouverture et clôture officielles, risque 5 %",4.067,3.59,4.598,-13.331,0.562,0.574,3.452,nan,0
+21:00:31,rendezvous,etf01.py,"CTRL rdv01 vrai ETF QQQ, ouverture et clôture officielles, risque 3 %",4.155,4.088,4.209,-12.306,0.933,0.815,3.842,nan,1
+21:00:31,rendezvous,etf01.py,"CTRL rdv01 vrai ETF QQQ, ouverture et clôture officielles, risque 5 %",6.796,6.605,6.979,-13.012,0.919,0.815,6.279,nan,0
+21:00:40,src,vague1.py,"bourses B01 ETF a levier japonais, suivre",-1.1,0.995,-3.489,-13.093,0.19,-0.341,-4.815,nan,0
+21:00:40,src,vague1.py,"bourses B02 ETF a levier japonais, contrecoup",-2.231,2.602,-7.646,-17.344,0.336,-0.602,-3.864,nan,0
+21:00:41,src,vague1.py,bourses B03 achats d'ETF de la Banque du Japon,-5.892,-11.395,0.825,-15.71,-1.428,0.183,-8.97,nan,0
+21:00:41,src,vague1.py,bourses B04 avant le reglement des options,1.3,1.255,1.345,-14.372,0.235,0.181,0.192,nan,0
+21:00:41,src,vague1.py,bourses B05 apres le reglement des options,-2.032,0.147,-4.513,-13.791,0.043,-0.689,-3.422,nan,0
+21:00:41,src,vague1.py,"bourses B06 enchere de cloture europeenne, contre",-2.006,-2.05,-1.945,-15.914,-0.342,-0.308,-5.009,nan,0
+21:00:41,src,vague1.py,"bourses B07 dernier jour du mois, contre le mois",1.649,4.021,-1.061,-13.747,0.76,-0.181,0.479,nan,0
+21:00:41,src,vague1.py,"bourses B08 lendemain de fin de mois, retour",0.398,1.777,-1.187,-16.784,0.303,-0.114,-0.423,nan,0
+21:00:41,src,vague1.py,bourses B09 dividendes japonais,2.148,2.59,1.626,-12.333,0.765,0.38,1.775,nan,1
+21:00:41,src,vague1.py,"bourses B10 pause de midi a Tokyo, suivre",-2.584,-4.694,-0.08,-24.581,-0.288,0.01,-6.171,nan,0
+21:00:51,src,vague1.py,"bourses B11 creations d'ETF US, derniere heure locale",-6.634,-4.4,-9.16,-16.747,-0.61,-1.153,-14.392,nan,0
+21:00:51,src,vague1.py,"bourses B12 barrieres de Hong Kong, suivre",-5.049,-5.623,-4.347,-13.661,-0.952,-0.575,-7.358,nan,0
+21:00:51,src,vague1.py,"bourses B13 barrieres de Hong Kong, contre",-5.366,-3.684,-7.271,-14.652,-0.662,-0.886,-7.316,nan,0
+21:00:51,src,vague1.py,bourses B14 appels de marge japonais,-0.983,0.641,-2.839,-14.868,0.128,-0.313,-1.363,nan,0
+21:00:51,src,vague1.py,"bourses B15 retour de fete locale, suivre",1.82,1.939,1.672,-12.513,0.421,0.32,0.798,nan,1
+21:00:51,src,vague1.py,bourses B16 saison des dividendes europeens,0.924,2.211,-0.558,-12.582,0.488,-0.088,-0.616,nan,0
+21:00:51,src,vague1.py,"bourses B17 fin de seance US, contre au Nikkei",-0.953,-0.963,-0.935,-13.577,-0.087,-0.059,-4.651,nan,0
+21:00:51,src,vague1.py,bourses B18 cotisations retraite australiennes,-2.762,-4.378,-0.846,-17.536,-0.591,-0.043,-2.932,nan,0
+21:01:23,src,ctrl1.py,bourses CONTROLE B09 règle,2.148,2.59,1.626,-12.333,0.765,0.38,1.775,nan,1
+21:01:23,src,ctrl1.py,bourses CONTROLE B09 dernier jour avec droit seul,0.916,0.994,0.82,-12.333,0.434,0.312,0.716,nan,0
+21:01:23,src,ctrl1.py,bourses CONTROLE B09 8 et 10 juillet seuls,1.26,1.65,0.802,-12.333,0.649,0.241,1.084,nan,1
+21:01:23,src,ctrl1.py,bourses CONTROLE B09 un jour plus tard,0.709,-0.221,1.788,-12.333,-0.048,0.505,0.339,nan,0
+21:01:23,src,ctrl1.py,bourses CONTROLE B09 un jour plus tôt,-0.804,-0.971,-0.606,-12.735,-0.35,-0.274,-1.165,nan,0
+21:01:23,src,ctrl1.py,bourses CONTROLE B09 5 min de retard entrée et sortie,1.948,2.587,1.202,-12.333,0.742,0.285,1.576,nan,1
+21:01:23,src,ctrl1.py,bourses CONTROLE B09 entrée 10:00,3.153,3.7,2.506,-12.333,0.782,0.503,2.78,nan,1
+21:01:23,src,ctrl1.py,bourses CONTROLE B09 entrée 11:30,2.319,3.036,1.481,-12.333,0.793,0.321,1.942,nan,1
+21:01:23,src,ctrl1.py,bourses CONTROLE B09 entrée 13:00,1.319,2.3,0.182,-12.333,0.744,0.06,0.945,nan,0
+21:01:23,src,ctrl1.py,bourses CONTROLE B09 entrée 14:00,0.603,1.029,0.107,-12.333,0.45,0.047,0.226,nan,0
+21:01:23,src,ctrl1.py,bourses CONTROLE B09 sortie clôture -30 min,1.411,1.67,1.104,-12.333,0.62,0.427,1.038,nan,1
+21:01:23,src,ctrl1.py,bourses CONTROLE B09 sortie clôture -10 min,1.848,1.816,1.875,-12.333,0.706,0.619,1.474,nan,1
+21:01:23,src,ctrl1.py,bourses CONTROLE B09 sortie clôture +0 min,2.321,2.577,2.013,-12.333,0.847,0.562,1.946,nan,1
+21:01:23,src,ctrl1.py,bourses CONTROLE B09 sortie clôture +5 min,2.225,2.55,1.838,-12.333,0.767,0.443,1.852,nan,1
+21:01:23,src,ctrl1.py,bourses CONTROLE B09 sans les 5 meilleurs jours,0.537,0.939,0.069,-12.333,0.453,0.033,0.537,nan,0
+21:01:26,src,ctrl1.py,bourses CONTROLE B15 règle,1.82,1.939,1.672,-12.513,0.421,0.32,0.798,nan,1
+21:01:26,src,ctrl1.py,bourses CONTROLE B15 placebo : jours ordinaires,-7.639,-9.158,-5.798,-19.019,-1.259,-0.714,-15.506,nan,0
+21:01:26,src,ctrl1.py,"bourses CONTROLE B15 un jour plus tard, même sens",-0.877,-2.536,1.075,-13.029,-0.603,0.239,-1.876,nan,0
+21:01:26,src,ctrl1.py,bourses CONTROLE B15 5 min de retard,1.794,2.498,0.972,-12.711,0.526,0.195,0.772,nan,0
+21:01:26,src,ctrl1.py,bourses CONTROLE B15 signal à ouverture + 15,1.346,1.862,0.743,-12.758,0.378,0.139,0.347,nan,0
+21:01:27,src,ctrl1.py,bourses CONTROLE B15 signal à ouverture + 45,1.6,2.457,0.604,-12.714,0.549,0.138,0.573,nan,0
+21:01:27,src,ctrl1.py,bourses CONTROLE B15 signal à ouverture + 60,0.312,1.444,-0.992,-12.566,0.337,-0.178,-0.721,nan,0
+21:01:27,src,ctrl1.py,bourses CONTROLE B15 signal à ouverture + 90,-0.603,1.413,-2.906,-12.868,0.339,-0.618,-1.641,nan,0
+21:01:27,src,ctrl1.py,bourses CONTROLE B15 sortie clôture -60,1.249,0.219,2.443,-12.488,0.062,0.456,0.201,nan,0
+21:01:27,src,ctrl1.py,bourses CONTROLE B15 sortie clôture -30,1.288,1.145,1.445,-12.527,0.271,0.288,0.256,nan,1
+21:01:27,src,ctrl1.py,bourses CONTROLE B15 sortie clôture -10,1.691,1.869,1.477,-12.529,0.41,0.288,0.665,nan,1
+21:01:27,src,ctrl1.py,bourses CONTROLE B15 seuil 0.25%,1.815,2.255,1.297,-12.513,0.522,0.258,0.966,nan,1
+21:01:27,src,ctrl1.py,bourses CONTROLE B15 seuil 0.50%,1.538,2.087,0.897,-12.513,0.516,0.206,0.86,nan,1
+21:01:27,src,ctrl1.py,bourses CONTROLE B15 seuil 1.00%,1.907,2.926,0.726,-12.759,0.953,0.191,1.493,nan,0
+21:01:27,src,ctrl1.py,bourses CONTROLE B15 au moins 2 séances US manquées,0.462,0.514,0.398,-12.306,0.284,0.198,0.343,nan,0
+21:01:27,src,ctrl1.py,bourses CONTROLE B15 JP seul,3.758,3.221,4.36,-12.682,0.566,0.604,2.69,nan,1
+21:01:27,src,ctrl1.py,bourses CONTROLE B15 placebo ordinaires JP,-5.703,-5.924,-5.411,-17.139,-0.824,-0.675,-10.755,nan,0
+21:01:27,src,ctrl1.py,bourses CONTROLE B15 HK seul,0.841,0.427,1.317,-15.444,0.093,0.219,0.255,nan,0
+21:01:27,src,ctrl1.py,bourses CONTROLE B15 placebo ordinaires HK,-1.102,-4.589,3.051,-12.976,-0.665,0.383,-4.772,nan,0
+21:01:27,src,ctrl1.py,bourses CONTROLE B15 AU seul,-1.071,-0.83,-1.344,-13.24,-0.242,-0.436,-1.334,nan,0
+21:01:27,src,ctrl1.py,bourses CONTROLE B15 placebo ordinaires AU,-5.834,-6.224,-5.344,-14.996,-0.93,-0.664,-10.91,nan,0
+21:01:27,src,ctrl1.py,bourses CONTROLE B15 DE seul,-0.831,-0.557,-1.144,-15.231,-0.104,-0.353,-0.984,nan,0
+21:01:27,src,ctrl1.py,bourses CONTROLE B15 placebo ordinaires DE,-4.218,-2.945,-5.662,-14.447,-0.384,-0.736,-6.635,nan,0
+21:01:27,src,ctrl1.py,bourses CONTROLE B15 FR seul,-0.051,1.021,-1.284,-13.538,0.354,-0.372,-0.131,nan,0
+21:01:27,src,ctrl1.py,bourses CONTROLE B15 placebo ordinaires FR,-4.653,-4.897,-4.341,-16.32,-0.677,-0.533,-6.883,nan,0
+21:01:27,src,ctrl1.py,bourses CONTROLE B15 UK seul,0.74,2.216,-0.955,-12.306,0.577,-0.191,0.579,nan,0
+21:01:27,src,ctrl1.py,bourses CONTROLE B15 placebo ordinaires UK,-0.402,1.53,-2.611,-18.623,0.235,-0.311,-3.244,nan,0
+21:01:28,src,ctrl1.py,bourses CONTROLE B15 sans les 5 meilleurs jours,0.76,1.176,0.275,-12.513,0.277,0.07,0.76,nan,0
+21:02:17,verif,g2.py,"VERIF2 gotobi 6J, sortie 9h55 pile, risque 3%",7.928,8.509,7.22,-12.533,1.73,1.371,5.652,1.497,1
+21:02:18,verif,g2.py,"VERIF2 gotobi 6J, sortie 9h56, risque 3%",6.712,7.867,5.356,-12.618,1.598,1.032,4.452,1.385,1
+21:02:18,verif,g2.py,"VERIF2 gotobi 6J, étalée 9h50-9h55, risque 3%",7.504,7.948,6.955,-12.499,1.637,1.341,5.212,1.403,1
+21:03:09,src,vague2.py,bourses B07 dernier jour du mois (Hong Kong repare),3.226,5.008,1.174,-13.525,0.862,0.201,1.675,nan,0
+21:03:09,src,vague2.py,bourses B08 lendemain de fin de mois (Hong Kong repare),0.337,0.569,0.066,-18.576,0.108,0.05,-0.817,nan,0
+21:03:09,src,vague2.py,"bourses C01 retour de fete, Japon seul",3.602,3.111,4.15,-12.682,0.565,0.591,2.568,nan,1
+21:03:10,src,vague2.py,"bourses C02 retour de fete, New York",-0.15,-0.313,0.041,-13.472,-0.056,0.029,-0.269,nan,0
+21:03:10,src,vague2.py,bourses C03 retour du continent a Hong Kong,-1.045,1.055,-3.439,-14.69,0.683,-0.417,-1.25,nan,0
+21:03:10,src,vague2.py,"bourses C04 veille de fermeture japonaise, vendre",-2.542,-4.016,-0.795,-12.446,-0.815,-0.18,-3.653,nan,0
+21:03:10,src,vague2.py,bourses C05 petites dates de dividendes japonais,-0.025,-1.647,1.877,-13.117,-0.364,0.656,-0.55,nan,0
+21:03:10,src,vague2.py,"bourses C06 dividendes verses, Japon et Australie",-1.302,-3.135,0.859,-17.202,-0.449,0.164,-2.332,nan,0
+21:03:10,src,vague2.py,"bourses C07 debut d'exercice japonais, vendre",2.91,3.071,2.709,-13.941,0.536,0.331,2.331,nan,0
+21:03:54,src,ctrl2.py,bourses CONTROLE C01 règle,3.602,3.111,4.15,-12.682,0.565,0.591,2.568,nan,1
+21:03:54,src,ctrl2.py,"bourses CONTROLE C01 a) un jour plus tard, même sens",-1.068,-3.317,1.588,-14.085,-0.611,0.261,-2.051,nan,0
+21:03:54,src,ctrl2.py,bourses CONTROLE C01 a) 5 min de retard,3.744,3.596,3.894,-12.306,0.617,0.534,2.711,nan,1
+21:03:54,src,ctrl2.py,bourses CONTROLE C01 a) 15 min de retard,4.104,3.665,4.589,-13.062,0.597,0.611,3.073,nan,0
+21:03:54,src,ctrl2.py,bourses CONTROLE C01 b) signal à 09:10,2.021,2.347,1.632,-13.341,0.42,0.221,1.015,nan,0
+21:03:54,src,ctrl2.py,bourses CONTROLE C01 b) signal à 09:15,3.079,2.036,4.276,-12.987,0.369,0.548,2.061,nan,0
+21:03:54,src,ctrl2.py,bourses CONTROLE C01 b) signal à 09:45,2.845,2.187,3.593,-12.511,0.403,0.534,1.807,nan,1
+21:03:54,src,ctrl2.py,bourses CONTROLE C01 b) signal à 10:00,2.032,2.325,1.681,-12.306,0.451,0.267,0.984,nan,1
+21:03:54,src,ctrl2.py,bourses CONTROLE C01 b) signal à 10:30,0.181,1.397,-1.218,-13.671,0.281,-0.16,-0.871,nan,0
+21:03:54,src,ctrl2.py,bourses CONTROLE C01 b) signal à 11:00,-0.093,0.093,-0.309,-13.722,0.034,-0.028,-1.154,nan,0
+21:03:54,src,ctrl2.py,bourses CONTROLE C01 b) sortie clôture -120 min,3.287,1.021,5.927,-12.947,0.24,0.752,2.202,nan,0
+21:03:54,src,ctrl2.py,bourses CONTROLE C01 b) sortie clôture -60 min,3.995,3.367,4.7,-12.754,0.687,0.641,2.915,nan,1
+21:03:54,src,ctrl2.py,bourses CONTROLE C01 b) sortie clôture -30 min,3.815,3.635,4.001,-12.832,0.707,0.565,2.76,nan,1
+21:03:54,src,ctrl2.py,bourses CONTROLE C01 b) sortie clôture -10 min,3.927,3.839,4.008,-12.837,0.692,0.576,2.887,nan,0
+21:03:54,src,ctrl2.py,bourses CONTROLE C01 b) sortie clôture +10 min,3.739,3.514,3.979,-12.924,0.595,0.538,2.717,nan,0
+21:03:55,src,ctrl2.py,bourses CONTROLE C01 b) seuil 0.25%,3.295,2.991,3.629,-12.682,0.556,0.536,2.406,nan,1
+21:03:55,src,ctrl2.py,bourses CONTROLE C01 b) seuil 0.50%,2.898,2.258,3.625,-12.682,0.441,0.63,2.172,nan,1
+21:03:55,src,ctrl2.py,bourses CONTROLE C01 b) seuil 1.00%,2.47,2.427,2.507,-12.682,0.652,0.566,1.989,nan,1
+21:03:55,src,ctrl2.py,bourses CONTROLE C01 hausses seulement,0.834,0.001,1.799,-12.333,0.014,0.361,0.256,nan,0
+21:03:55,src,ctrl2.py,bourses CONTROLE C01 baisses seulement,2.753,3.11,2.326,-12.682,0.8,0.478,2.309,nan,1
+21:03:55,src,ctrl2.py,bourses CONTROLE C01 sans annulation des sauts de base,3.602,3.111,4.15,-12.682,0.565,0.591,2.568,nan,1
+21:03:55,src,ctrl2.py,bourses CONTROLE C01 risque 3 %,2.518,2.379,2.664,-12.665,0.633,0.552,1.792,nan,1
+21:03:55,src,ctrl2.py,"bourses CONTROLE C01 placebo, jours ordinaires, jour 0 (0 = lundi)",-4.327,-3.138,-5.674,-18.146,-0.307,-0.452,-7.803,nan,0
+21:03:55,src,ctrl2.py,"bourses CONTROLE C01 placebo, jours ordinaires, jour 1 (0 = lundi)",-9.145,-5.61,-13.119,-18.091,-0.465,-0.896,-12.633,nan,0
+21:03:55,src,ctrl2.py,"bourses CONTROLE C01 placebo, jours ordinaires, jour 2 (0 = lundi)",-2.767,-0.734,-5.08,-21.362,-0.001,-0.331,-6.773,nan,0
+21:03:55,src,ctrl2.py,"bourses CONTROLE C01 placebo, jours ordinaires, jour 3 (0 = lundi)",-2.873,-6.618,1.617,-18.946,-0.476,0.149,-6.931,nan,0
+21:03:55,src,ctrl2.py,"bourses CONTROLE C01 placebo, jours ordinaires, jour 4 (0 = lundi)",-4.625,-7.714,-0.92,-28.197,-0.554,-0.036,-8.478,nan,0
+21:03:55,src,ctrl2.py,bourses CONTROLE C01 sans les 5 meilleurs jours,2.028,1.386,2.762,-12.682,0.303,0.433,2.028,nan,1
+21:04:42,src,ctrl3.py,bourses CUMUL C01 + B09,5.8,5.757,5.817,-12.682,0.879,0.7,4.373,nan,1
+21:04:42,src,ctrl3.py,"bourses CUMUL C01 + B09, risque 3 % chacun",4.445,4.663,4.169,-12.665,0.967,0.646,3.35,nan,1
+21:09:53,src,vague1.py,monnaies D01 Mexique impots du 17,0.559,0.498,0.626,-13.494,0.113,0.12,-0.13,nan,0
+21:09:53,src,vague1.py,monnaies D02 Mexique paie de quinzaine,-0.428,-1.733,1.102,-15.081,-0.218,0.182,-1.635,nan,0
+21:09:54,src,vague1.py,monnaies D03 Canada petrole du 25,-1.106,-0.711,-1.556,-14.065,-0.179,-0.417,-1.6,0.429,0
+21:09:54,src,vague1.py,monnaies D04 Canada fin de mois,-1.571,-0.963,-2.265,-12.925,-0.221,-0.63,-2.066,-0.042,0
+21:09:54,src,vague1.py,monnaies D17 Nouvelle-Zelande lait,0.484,0.702,0.229,-12.786,0.135,0.061,-0.087,-0.232,0
+21:09:55,src,vague1.py,monnaies D18 Australie BAS 28,-0.766,0.578,-2.305,-14.151,0.119,-0.384,-1.206,-0.278,0
+21:09:55,src,vague1.py,monnaies D19 Euro echeances 10 15 fin,2.235,3.101,1.228,-13.111,0.482,0.23,1.365,0.315,0
+21:10:16,verif,c01.py,"VERIF C01 retour de férié Japon, risque 3%",2.784,2.654,2.92,-12.681,0.687,0.603,2.067,nan,1
+21:10:16,verif,c01.py,"VERIF C01 retour de férié Japon, risque 5%",3.923,3.471,4.426,-12.688,0.621,0.636,2.926,nan,1
+21:14:33,src,vague1.py,monnaies D06 Norvege impot petrolier D-2,-1.434,-0.256,-2.781,-12.929,-0.134,-1.109,-2.206,nan,0
+21:14:33,src,vague1.py,monnaies D07 Norvege D-12 a D-2,0.203,-0.164,0.629,-13.074,-0.033,0.169,-0.106,nan,0
+21:14:33,src,vague1.py,monnaies D08 Norvege retour D-2 a D+3,-0.051,-0.88,0.915,-12.306,-0.398,0.261,-0.361,nan,0
+21:14:33,src,vague1.py,monnaies D09 Suede impots 12 et 26,-2.405,-0.741,-4.301,-14.705,-0.131,-0.847,-4.567,nan,0
+21:14:33,src,vague1.py,monnaies D10 Suede dividendes,-4.525,-5.015,-3.926,-13.675,-1.025,-0.627,-7.519,nan,0
+21:14:33,src,vague1.py,monnaies D11 Pologne impots 20 et 25,-3.042,-3.498,-2.494,-12.801,-1.144,-0.796,-5.505,nan,0
+21:16:57,src,vague1.py,monnaies D05 Suisse paie du 25,-2.228,-1.52,-3.034,-13.684,-0.439,-0.852,-2.715,-0.242,0
+21:18:28,entreprises,v1_textes.py,[entreprises] F4 Lazy Prices : 10-K stables contre 10-K changés,-0.098,-0.042,-0.162,-12.846,0.023,-0.008,-1.221,nan,0
+21:18:28,entreprises,v1_textes.py,[entreprises] V7 ton du 10-K moins négatif contre plus négatif,0.297,-3.295,4.564,-17.277,-0.426,0.536,-0.772,nan,0
+21:20:24,src,vague1.py,monnaies D14 Afrique du Sud fin de mois,-1.445,-1.963,-0.833,-12.857,-0.553,-0.165,-2.871,nan,0
+21:20:24,src,vague1.py,monnaies D13 Tchequie impots 20 et 25,-3.771,-3.437,-4.136,-13.58,-1.358,-1.158,-5.614,nan,0
+21:21:14,src,vague1.py,monnaies D12 Hongrie impots 12 et 20,-2.534,-4.67,0.0,-13.724,-1.257,nan,-3.976,nan,0
+21:23:05,src,vague1.py,monnaies D15 Turquie TVA,-3.005,-2.55,-3.514,-12.86,-0.625,-0.771,-5.956,nan,0
+21:23:29,src,vague1.py,"monnaies D12 Hongrie impots 12 et 20 (entree 8h05, cotations)",-6.085,-4.693,-7.657,-14.482,-1.23,-1.621,-8.884,nan,0
+21:24:53,src,vague1.py,monnaies D16 Royaume-Uni impots 7 et 14,-2.314,-1.892,-2.79,-16.039,-0.312,-0.298,-3.054,-0.271,0
+21:25:04,src,d20.py,monnaies D20 tous les jours d'impot,-7.251,-5.254,-9.506,-14.439,-1.186,-1.928,-11.959,-0.207,0
+21:26:13,src,vague2.py,monnaies V1 franc 00:00-14:15 chaque jour,5.858,3.415,8.689,-13.942,0.372,1.016,0.631,0.486,0
+21:26:13,src,vague2.py,monnaies V2 franc 14:15-22:55 chaque jour,0.486,3.634,-3.085,-14.69,0.514,-0.326,-4.321,1.087,0
+21:26:13,src,vague2.py,monnaies V3 Mexique lendemain des impots,5.072,5.853,4.149,-13.236,0.968,0.566,3.854,nan,0
+21:26:13,src,vague2.py,monnaies V4 lendemain des impots 13 pays,-4.213,-4.112,-4.306,-13.078,-0.516,-0.465,-19.345,-0.618,0
+21:26:13,src,vague2.py,monnaies V5 Banque de Norvege nouvelle du mois,-0.653,-0.237,-1.131,-15.713,-0.038,-0.154,-0.833,nan,0
+21:26:13,src,vague2.py,monnaies V6 Banque de Norvege niveau,-0.736,-2.883,1.797,-14.853,-0.407,0.224,-0.79,nan,0
+21:26:15,src,vague2.py,monnaies V7 acomptes d'impot americains,0.152,-0.489,0.896,-12.372,-0.147,0.219,-0.324,-0.188,0
+21:29:24,src,v1_preuve.py,"monnaies CONTROLE V1 vraies fourchettes + 0,4 pb de commission",-8.921,-2.382,-16.16,-15.868,-0.24,-1.954,-10.224,nan,0
+21:29:24,src,v1_preuve.py,"monnaies CONTROLE V1 milieu FXCM 2012-26, 1,4 pb",-2.278,-0.346,-4.478,-14.345,-0.004,-0.507,-6.994,nan,0
+21:33:18,verif,g3.py,"VERIF3 gotobi 6J, lundi à 8h05",7.294,7.813,6.659,-12.499,1.575,1.291,4.993,1.387,1
+21:33:18,verif,g3.py,"VERIF3 gotobi 6J, sans lundi",7.54,8.532,6.366,-12.499,1.784,1.265,5.542,1.489,1
+21:33:28,verif,g17.py,VERIF g17,8.742,13.264,3.647,-13.61,1.508,0.422,8.742,1.658,0
+21:33:28,verif,g17.py,VERIF g17 demi-taille,4.377,6.553,1.878,-12.958,1.508,0.422,4.377,1.658,0
+21:33:28,verif,g17.py,VERIF g17_acheteur,5.661,7.695,3.317,-12.333,1.19,0.757,5.661,0.502,1
+21:33:28,verif,g17.py,VERIF g17_acheteur demi-taille,2.833,3.835,1.667,-12.333,1.19,0.757,2.833,0.502,1
