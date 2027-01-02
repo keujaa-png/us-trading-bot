@@ -95,7 +95,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        partie: [alpaca, avant]
+        partie: ["backtest_rapide.py qqq", "backtest_ath.py"]
     env:
       ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
       ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
@@ -105,4 +105,4 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -q -r requirements.txt requests tzdata
-      - run: python -u backtest_zone_frais.py ${{ matrix.partie }} series
+      - run: python -u ${{ matrix.partie }}
