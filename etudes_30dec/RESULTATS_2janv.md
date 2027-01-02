@@ -17,3 +17,21 @@ Trésor 2 ans, mise à l'épreuve : toutes les durées de 9 à 24 mois gagnent (
 Gain concentré : 2022 (+22 points) et 2020 (+13) ; sans 2022, +1,9 pt/an. Avec IEF chez Alpaca : perdant (marge et crédit).
 IBKR complet (zone et soir en futures + Trésor 2 ans) : +36,1 %/an, perte 13,6 %.
 Attendre 5 minutes avant chaque ordre de la zone coûte 2,5 points/an : la vitesse d'exécution compte.
+
+# Suite du 2 janvier : futures, devises, matières premières, calendrier du Trésor
+
+Scripts `futures.py` à `futures7.py`. Règles et critères écrits avant les résultats (environ 23 règles, puis les voisins). Référence 2011-26 : +29,7 %/an, perte max 14,0 %, 2007-10 18,9 %.
+
+## Retenu : Trésor américain en fin de mois
+Acheter le Trésor long (20 ans et plus) à la clôture 6 séances avant la fin du mois et vendre à la dernière clôture (5 séances détenues). Variante : vendre aussi à découvert les 5 premières séances.
+- Seul, achat et vente (TLT 50 %), Sharpe : 2003-10 +0,79, 2011-18 +0,93, 2019-26 +0,66 ; t = 3,9. Tous les voisins (3 à 7 séances) positifs. Dates décalées : pic à 0/+2 jours, négatif ailleurs.
+- Obligation reconstituée depuis les taux (FRED) : positif depuis 1990, NÉGATIF de 1962 à 1989. Documenté par Hartley et Schwarz (2019), cause supposée : rééquilibrage des indices obligataires.
+- Alpaca, TMF seul à 16,7 % du portefeuille : +31,8 %, perte 13,4 %, 2007-10 19,0 %, histoires rejouées 18,0 / 25,5 (référence 18,9 / 26,6). Un jour de décalage : +0,9 à +1,0. Frais 0,20 % : +1,3. 2026 : -3,5 points.
+- Alpaca, TMF puis TMV : +32,9 %, perte 13,1 %, mais 22,1 % en 2007-10.
+- IBKR (Nasdaq en futures + Trésor 2 ans + fin de mois achat et vente 30 %) : +39,3 %, perte 13,1 %, 2007-10 18,0 %, rejouées 18,2 / 25,3. À 50 % : +41,5 %, perte 14,1 %, 2007-10 19,2 %.
+
+## En réserve : adjudications du Trésor (10 et 30 ans)
+Vendre 5 séances avant, acheter 5 après. Positif sur les trois périodes, mais n'ajoute que 0,9 point une fois la fin de mois en place, et la perte max monte à 14,5 %.
+
+## Rejetés
+Gaz et pétrole (vendre le contrat proche, acheter le lointain) : beau sur les ETF depuis 2011, mais Sharpe 0,17 et -0,25 sur les vrais contrats 1994-2009, et jusqu'à 10 % de perte en une semaine. Saison des matières premières, or selon or et Trésor, or en tendance, devises (tendance et portage), réaction à la Fed, obligations après un mois positif, VIXM sur RSI, expiration du pétrole, Nasdaq contre petites valeurs, émergents et monde contre US, sortie du levier après une clôture très haute (-4 points).
