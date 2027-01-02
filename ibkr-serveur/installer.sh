@@ -13,7 +13,7 @@ if [ ! -f .env ]; then
   cle=$(demander "Clé Alpaca paper (pour les prix)"); secret=$(cacher "Clé secrète Alpaca paper")
   read -rp "Adresse healthchecks.io (Entrée pour passer) : " url
   printf '%s' "$mdp" > mot_de_passe.txt; chown 1000 mot_de_passe.txt
-  printf "IBKR_IDENTIFIANT='%s'\nIBKR_MODE=paper\nIBKR_PORT=4004\nIBKR_COMPTE=\nIBKR_COMPTE_REEL=\nIBKR_LEVIER=1.25\nALPACA_API_KEY='%s'\nALPACA_SECRET_KEY='%s'\nSURVEILLANCE_URL='%s'\n" "$id" "$cle" "$secret" "$url" > .env
+  printf "IBKR_IDENTIFIANT='%s'\nIBKR_MODE=paper\nIBKR_PORT=4004\nIBKR_COMPTE=\nIBKR_COMPTE_REEL=\nIBKR_LEVIER=1\nALPACA_API_KEY='%s'\nALPACA_SECRET_KEY='%s'\nSURVEILLANCE_URL='%s'\n" "$id" "$cle" "$secret" "$url" > .env
 fi
 mkdir -p etat
 docker compose build -q robots

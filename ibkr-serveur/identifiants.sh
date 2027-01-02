@@ -10,7 +10,7 @@ read -rsp "Mot de passe IBKR paper (rien ne s'affiche) : " mdp; echo
 echo "Mot de passe lu : ${#mdp} caractères. Si ce n'est pas le bon nombre, relance ce script."
 umask 077
 grep -v "^IBKR_IDENTIFIANT=" .env > .env.neuf || true; printf "IBKR_IDENTIFIANT='%s'\n" "$id" >> .env.neuf
-grep -q "^IBKR_LEVIER=" .env.neuf || echo "IBKR_LEVIER=1.25" >> .env.neuf
+grep -q "^IBKR_LEVIER=" .env.neuf || echo "IBKR_LEVIER=1" >> .env.neuf
 mv .env.neuf .env
 printf '%s' "$mdp" > mot_de_passe.txt; chown 1000 mot_de_passe.txt
 docker compose rm -sf passerelle >/dev/null 2>&1 || true
