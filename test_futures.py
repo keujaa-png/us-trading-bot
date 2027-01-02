@@ -167,10 +167,13 @@ if __name__ == "__main__":
     for k, j in enumerate(cal[:-45]): assert np.sign(bx.expo_mois(j, [x for x in cal if j.replace(day=1) <= x <= j + timedelta(days=62)])) == voulu[k + 1], j
     print("ok calendrier : achat les 5 dernières séances, vente les 5 premières")
     # signal du 2 ans : décidé en fin de mois, comparé à un calcul séparé
-    rng = np.random.default_rng(3); i = pd.bdate_range("2025-01-01", "2026-12-31"); x = pd.DataFrame({"SHY": 80 * np.cumprod(1 + rng.normal(0, .001, len(i))), "BIL": 91 * np.cumprod(1 + np.full(len(i), .0001))}, index=i); r = (x.SHY / x.BIL); brut = (np.sign(r / r.shift(189) - 1) + np.sign(r / r.shift(252) - 1)) / 2
+    rng = np.random.default_rng(3); i = pd.bdate_range("2025-01-01", "2026-12-31"); x = pd.DataFrame({"SHY": 80 * np.cumprod(1 + rng.normal(0, .001, len(i))), "BIL": 91 * np.cumprod(1 + np.full(len(i), .0001))}, index=i); r = (x.SHY / x.BIL); brut = (np.sign(r / r.shift(189) - 1) + np.sign(r / r.shift(252) - 1)) / 2 * (.08 / (3 * r.pct_change().rolling(63).std() * 252 ** .5)).clip(upper=1)
     fin = brut[pd.Series(i.to_period("M")).ne(pd.Series(i.to_period("M")).shift(-1)).to_numpy()]
-    for j in i[290:]: dernier = j in fin.index; assert bx.signal_2ans(x, j.date(), dernier) == fin[fin.index <= j].iloc[-1] if dernier else bx.signal_2ans(x, j.date(), False) == fin[fin.index < j.replace(day=1)].iloc[-1], j
+    for j in i[290:]: dernier = j in fin.index; assert abs(bx.signal_2ans(x, j.date(), dernier) - (fin[fin.index <= j] if dernier else fin[fin.index < j.replace(day=1)]).iloc[-1]) < 1e-9, j
     print("ok signal du 2 ans figé entre deux fins de mois")
+    for sig, att in ((.0005, 1.0), (.003, None)):      # taux calmes : taille pleine ; taux de 1980 : taille réduite, même sens, et un prix aberrant ne fait pas plus que réduire
+        z = x.copy(); z["SHY"] = 80 * np.cumprod(1 + np.random.default_rng(8).normal(.0006, sig, len(i))); s = bx.signal_2ans(z, i[-1].date(), True); ag = 3 * (z.SHY / z.BIL).pct_change().iloc[-63:].std() * 252 ** .5; assert s == att if att else 0 < s < 1 and abs(s * ag - .08) < 1e-9, (sig, s, ag)
+    print(f"ok taux agités : position à 2 ans ramenée de 3x à {3 * s:.1f}x le capital")
 
     # fonds de pension : même poids que l'étude, jour par jour, fins de mois comprises
     H.t = datetime(2026, 7, 31, 16, tzinfo=NY); q = prix(0, ("SPY", "IEF")); ref_ = etude(q); cal_ = [x.date() for x in q.index] + [x.date() for x in pd.bdate_range("2026-08-03", "2026-10-30")]; ecarts = []

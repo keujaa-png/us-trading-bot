@@ -2,6 +2,7 @@
 
 1. Tendance du 2 ans (ZT) : 3 fois le capital, à l'achat si le 2 ans (SHY) a battu l'argent placé à court terme (BIL) sur 9 et 12 mois,
    à la vente s'il a fait moins bien sur les deux, rien si les deux ne sont pas d'accord. Décidé à la dernière clôture du mois.
+   Taux très agités (1979-82) : taille réduite pour que cette position ne bouge pas de plus de 8 % par an (choix de Jack, 2 janv. 2027).
 2. Fin de mois, Trésor américain à 30 ans (UB, ou MWN dix fois plus petit si le compte est petit) : 30 % du capital, à l'achat pendant les 5 dernières séances du mois,
    à la vente pendant les 5 premières.
 3. Fin de mois, obligations à 10 ans du Canada (CGB) et d'Australie (XT) : même règle, 65 % et 43 % du capital (tailles calées sur les ETF de l'étude).
@@ -32,6 +33,7 @@ import bot_zone as bz
 
 DUREES = (189, 252)     # 9 et 12 mois, en séances
 EXPO_2ANS = 3.0         # un contrat à 2 ans bouge très peu : 3 fois le capital reste un petit pari
+AGITATION_MAX, FENETRE = 0.08, 63      # plafond d'agitation annuelle de la position à 2 ans, mesurée sur 3 mois
 EXPO_MOIS = 0.30
 EXPO_CANADA, EXPO_AUSTRALIE = 0.65, 0.43
 SEANCES = 5
@@ -104,12 +106,13 @@ def poids_fonds(d: pd.DataFrame, jour, seances: list) -> float:
 
 
 def signal_2ans(d: pd.DataFrame, jour, fin_de_mois: bool) -> float:
-    """-1, 0 ou +1, tel que décidé à la dernière clôture de mois (aujourd'hui compris si c'est le dernier jour)."""
+    """De -1 à +1, tel que décidé à la dernière clôture de mois (aujourd'hui compris si c'est le dernier jour) ; réduit quand les taux s'agitent."""
     x = (d.SHY / d.BIL)
     x = x[x.index <= pd.Timestamp(jour)] if fin_de_mois else x[x.index < pd.Timestamp(jour.replace(day=1))]
     if len(x) <= max(DUREES) or x.index[-1] < pd.Timestamp(jour) - timedelta(days=40):
         raise ValueError(f"{len(x)} jours de prix seulement")
-    return float(sum(np.sign(x.iloc[-1] / x.iloc[-1 - n] - 1) for n in DUREES) / len(DUREES))
+    agitation = EXPO_2ANS * x.pct_change().iloc[-FENETRE:].std() * 252 ** .5
+    return float(sum(np.sign(x.iloc[-1] / x.iloc[-1 - n] - 1) for n in DUREES) / len(DUREES) * min(1.0, AGITATION_MAX / max(agitation, 1e-9)))
 
 
 def ordre(tc, titre: str, nb: int, jour, action: str) -> bool:
@@ -209,7 +212,7 @@ def agir(prevu=None):
 
     def deux_ans():
         s = signal_2ans(clotures(dc), jour, dernier)
-        log.info(f"Trésor : 2 ans {s:+.0f} ({EXPO_2ANS:g}x le capital), fin de mois {expo_mois(jour, seances):+.0%}")
+        log.info(f"Trésor : 2 ans {EXPO_2ANS * s:+.2f}x le capital, fin de mois {expo_mois(jour, seances):+.0%}")
         aligner(tc, DEUX_ANS, EXPO_2ANS * s, capital, jour, retailler=dernier)
     sans_casse("Trésor de fin de mois", lambda: aligner(tc, LONG, expo_mois(jour, seances), capital, jour))
     sans_casse("Fonds de pension", fonds)
@@ -263,7 +266,7 @@ def verifier():
     jour = bz.datetime.now(bz.NY).date()
     seances, capital = calendrier(tc, jour), float(tc.get_account().equity)
     log.info(f"Fin de mois : exposition voulue {expo_mois(jour, seances):+.0%} du capital en Trésor 30 ans.")
-    log.info(f"Trésor 2 ans : signal {signal_2ans(clotures(dc), jour, place(jour, seances)[1] == 0):+.0f}.")
+    log.info(f"Trésor 2 ans : {EXPO_2ANS * signal_2ans(clotures(dc), jour, place(jour, seances)[1] == 0):+.2f}x le capital.")
     log.info(f"Fonds de pension : S&P 500 {poids_fonds(clotures(dc, ('SPY', 'IEF'), 1100), jour, seances):+.0%} du capital.")
     for c, e in ((DEUX_ANS, EXPO_2ANS), (LONG, EXPO_MOIS), (CANADA, EXPO_CANADA), (AUSTRALIE, EXPO_AUSTRALIE)):
         if c[0] in SANS:
