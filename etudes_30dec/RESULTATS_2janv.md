@@ -58,3 +58,11 @@ Rééquilibrage 0,5 + Canada 60 % + Australie 60 % : +50,0 %/an, perte 13,1 %, S
 
 21 règles écrites avant les résultats, connues la veille au soir, sur la version IBKR complète (x1 : +50,0 %/an, perte max 13,1 %, 2011-2026).
 À perte max égale, aucune ne bat un levier constant. La meilleure (x2 quand le robot est calme) : +76,9 %, perte 19,4 %, contre +77,6 % à levier constant x1,48. VIX sous 15 : +60,9 %, perte 32,3 %. VIX au-dessus de 25 : +61,1 %, perte 24,2 %. Rien de retenu.
+
+## Classes d'actifs jamais regardées (`classes.py`, `classes2.py`)
+
+35 règles écrites avant les résultats, ajoutées à la version IBKR complète (+50,0 %/an, perte 13,1 %), à 5 % d'agitation chacune. Un bug de taille (entrée bloquée sur les actifs très agités) a été corrigé entre les deux passages.
+- Bitcoin, tendance 63 séances : +5,7 pts/an, perte 13,2 %. Toutes les durées de 10 à 252 séances gagnent, hasard 2 %. Mais Sharpe 1,99 (2014-17), 0,60, 1,48, puis 0,29 (2022-23) et 0,17 (2024-26) : depuis 2022, +1,1 pt/an. Garder le bitcoin à même agitation fait pareil (+5,8). Non ajouté, à décider par Jack.
+- Yen et franc quand VIX > VIX 3 mois : +1,8 pt sur les taux de change, mais -0,3 pt avec les vrais ETF (FXY, FXF) : rejeté.
+- Plus de gain mais plus de perte : vente de puts S&P (+3,2 pts, perte 18,2 %), convertibles (+3,0, 16,1 %). Moins bien qu'un levier x1,25 (+14 pts, 16,5 %).
+- Rejetés : crédit risqué, dette émergente, prêts bancaires, privilégiées, anges déchus, municipales, hypothécaires, TIPS, immobilier, fusions-acquisitions, argent, platine, palladium, agriculture, uranium, carbone, fonds de tendance, BTAL, couvertures de change de fin de mois, dette chinoise, ether.
