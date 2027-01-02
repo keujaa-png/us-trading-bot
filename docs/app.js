@@ -133,7 +133,7 @@ function dessiner(haut) {
   const [r, sous] = route(), [n, t] = sante(); $("dot").className = "dot " + n; $("stamp").textContent = E ? `${t} · ${heure(E.maj)}` : t; const o = alertes.filter(a => a.open).length; $("badge").textContent = o || "";
   document.querySelectorAll("nav a").forEach(a => a.getAttribute("href") === "#" + r ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
   if (ch) { ch.el.remove() } $("view").innerHTML = E || r === "alertes" ? VUES[r]() : vAttente();
-  if (r === "compte" && E) courbe(); if (haut) { const c = sous && $("s-" + sous); c ? c.scrollIntoView() : scrollTo(0, 0); if (c) scrollBy(0, -60) }
+  if (r === "compte" && E) courbe(); if (haut) { const c = sous && $("s-" + sous); c ? c.scrollIntoView() : scrollTo(0, 0); if (c) scrollBy(0, -16 - document.querySelector(".top").offsetHeight) }
 }
 
 // ---------- courbe
@@ -150,7 +150,7 @@ function courbe() {
     const l = serie(), n = { "1S": 7, "1M": 31, "3M": 92 }[plage], de = n ? new Date(Date.now() - n * 864e5).toISOString().slice(0, 10) : ""; let k = l.filter(x => x[0] >= de); if (k.length < 2) k = l.slice(-2);
     a = k.map(([time, value]) => ({ time, value })); const s = E.spy.filter(x => x[0] >= k[0]?.[0]); if (s.length > 1) b = s.map(([time, v]) => ({ time, value: v / s[0][1] * k[0][1] }));
   }
-  ch.chart.applyOptions({ timeScale: { timeVisible: plage === "1J" } }); ch.moi.setData(a); ch.spy.setData(b); ch.chart.timeScale().fitContent(); ch.base = plage === "1J" ? E.compte.veille : a[0]?.value || 1; ch.vide = a.length < 2; lire();
+  ch.chart.applyOptions({ timeScale: { timeVisible: plage === "1J" } }); ch.moi.setData(a); ch.spy.setData(b); ch.chart.timeScale().fitContent(); ch.base = plage === "1J" ? E.compte.veille : a[0]?.value || 1; ch.vide = a.length < 2; slot.hidden = ch.vide; lire();
 }
 function lire(v, t, s) {
   const e = $("cread"); if (!e || !ch) return; if (ch.vide) { e.textContent = "Pas encore de courbe sur cette période."; return }
