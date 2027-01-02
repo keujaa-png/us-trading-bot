@@ -1,10 +1,15 @@
 # Deux programmes : la passerelle officielle d'IBKR et les robots. Aucun port n'est ouvert vers l'extérieur.
 name: robots-ibkr
+x-journal: &journal                     # sans cette limite, le journal finirait par remplir le disque
+  driver: json-file
+  options: {max-size: "10m", max-file: "5"}
 services:
   passerelle:
     # Version figée : à partir du 10/01/2027, les versions suivantes de cette image changent de réglages.
     image: ghcr.io/gnzsnz/ib-gateway:10.50.1l
     restart: always
+    logging: *journal
+    security_opt: ["no-new-privileges:true"]
     environment:
       TWS_USERID: ${IBKR_IDENTIFIANT}
       TWS_PASSWORD_FILE: /run/secrets/ibkr_mot_de_passe
@@ -26,6 +31,10 @@ services:
       dockerfile: ibkr-serveur/Dockerfile
     restart: unless-stopped
     depends_on: [passerelle]
+    logging: *journal
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]                     # les robots n'ont besoin d'aucun droit sur la machine
+    pids_limit: 200
     environment:
       IBKR_HOTE: passerelle
       IBKR_PORT: ${IBKR_PORT:-4004}          # 4004 : paper ; 4003 : argent réel

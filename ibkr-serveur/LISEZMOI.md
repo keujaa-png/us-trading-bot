@@ -69,6 +69,12 @@ Le lundi vers 8h à Hong Kong (7h l'été), IBKR demande une validation sur ton 
 
 Tout vendre : dans l'application IBKR, après avoir arrêté les robots.
 
+## Sécurité du serveur
+
+`sudo bash robots/ibkr-serveur/securite.sh` contrôle tout sans rien changer. Avec `--appliquer` : plus aucune entrée depuis Internet (SSH compris), correctifs automatiques,
+redémarrage le samedi si un correctif le demande, mots de passe lisibles par l'administrateur seul, robots isolés. Le serveur ne s'ouvre plus alors que par la console du site Vultr :
+protège ce compte, celui de GitHub et celui d'IBKR par une double authentification.
+
 ## Garde-fous
 
 - Compte réel refusé sans son numéro exact ; compte qui contient déjà des titres refusé au premier démarrage.

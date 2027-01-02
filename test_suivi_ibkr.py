@@ -27,6 +27,8 @@ from alpaca.trading.enums import OrderSide, OrderStatus
 NY = bz.NY
 
 if __name__ == "__main__":
+    vu = si.masquer("Lanceur : le compte DUR123456 (ou U7654321) refuse, clé PKABCDEFGHIJKLMNOP et ghp_aB3dEfGh, serveur 10.20.30.40 ; ordre zone-20270104-MNQ+-achat à 27473.25, 6 contrats U.S. 2027")
+    assert vu == "Lanceur : le compte (compte) (ou (compte)) refuse, clé *** et ***, serveur *** ; ordre zone-20270104-MNQ+-achat à 27473.25, 6 contrats U.S. 2027", vu; print("ok alertes publiques sans numéro de compte ni clé")
     logging.disable(logging.CRITICAL)
     # gains : achat, vente à découvert, contrats canadiens en dollars US, position en cours
     o = lambda t, s, q, px, j, i: types.SimpleNamespace(id=i, symbol=t, side=OrderSide.BUY if s > 0 else OrderSide.SELL, filled_qty=str(q), filled_avg_price=str(px), filled_at=datetime(2026, 12, j, 15, tzinfo=NY), submitted_at=datetime(2026, 12, j, 15, tzinfo=NY), status=OrderStatus.FILLED)

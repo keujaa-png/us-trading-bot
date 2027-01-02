@@ -37,9 +37,15 @@ ERREURS = []                # (heure, texte) des erreurs depuis le démarrage du
 _gist = None                # numéro du gist, trouvé au premier envoi
 
 
+def masquer(texte: str) -> str:
+    """L'app est publique : ni numéro de compte, ni clé, ni adresse de machine dans une alerte."""
+    texte = re.sub(r"\b(?:D?U[A-Z]?|F|I)\d{5,}\b", "(compte)", texte)
+    return re.sub(r"\b(?:gh[a-z]_|github_pat_)\w+|\b(?:PK|AK|CK)[A-Z0-9]{14,}\b|\b\d{1,3}(?:\.\d{1,3}){3}\b|\b(?=\w*\d)(?=\w*[a-z])(?=\w*[A-Z])\w{32,}\b", "***", texte)
+
+
 class Carnet(logging.Handler):
     def emit(self, r):
-        ERREURS.append((datetime.now(timezone.utc).isoformat(timespec="seconds"), f"{r.name} : {r.getMessage()}"[:300]))
+        ERREURS.append((datetime.now(timezone.utc).isoformat(timespec="seconds"), masquer(f"{r.name} : {r.getMessage()}")[:300]))
         del ERREURS[:-15]
 
 
