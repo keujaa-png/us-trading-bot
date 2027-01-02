@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>Mes robots</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://api.github.com https://raw.githubusercontent.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://api.github.com https://raw.githubusercontent.com https://gist.githubusercontent.com; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -17,7 +17,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <style>
 :root{color-scheme:dark;--bg:#0b1417;--panel:#111d21;--soft:#1a282d;--line:#1f2f34;--ink:#eef5f4;--mut:#8fa1a5;--acc:#6fe3cd;--up:#35c49c;--dn:#f2728a;--warn:#f0b35a;
---c-base:#6fe3cd;--c-zone:#8fb4ff;--c-soir:#c79bff;--c-protection:#f0b35a;--c-tresor:#f28fb0;--pad:16px;--sb:env(safe-area-inset-bottom,0px)}
+--c-base:#6fe3cd;--c-zone:#8fb4ff;--c-soir:#c79bff;--c-protection:#f0b35a;--c-tresor:#f28fb0;--c-deux_ans:#f28fb0;--c-mois:#e6d36b;--c-fonds:#7fc8f8;--pad:16px;--sb:env(safe-area-inset-bottom,0px)}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}[hidden]{display:none!important}
 html{background:var(--bg);-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.42 -apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums;overflow-x:clip;padding:calc(env(safe-area-inset-top,0px) + 44px) 0 calc(74px + var(--sb))}
@@ -51,7 +51,7 @@ nav{position:fixed;inset:auto 0 0;background:var(--panel);border-top:1px solid v
 </head>
 <body>
 <header class="top"><div><span role="status"><i class="dot o" id="dot"></i><span id="stamp">Chargement…</span></span><button id="refresh">Actualiser</button></div></header>
-<main id="view"></main>
+<main><div class="seg cpt" role="group" aria-label="Compte"><button data-src="alpaca">Alpaca</button><button data-src="ibkr">IBKR ×1,25</button></div><div id="view"></div></main>
 <nav aria-label="Sections"><div>
 <a href="#compte"><svg viewBox="0 0 24 24"><path d="M4 18l5-6 4 3 7-9"/><path d="M15 6h5v5"/></svg>Compte</a>
 <a href="#regime"><svg viewBox="0 0 24 24"><path d="M4 17a8 8 0 0116 0"/><path d="M12 17l4-6"/></svg>Régime</a>
@@ -59,6 +59,6 @@ nav{position:fixed;inset:auto 0 0;background:var(--panel);border-top:1px solid v
 <a href="#ordres"><svg viewBox="0 0 24 24"><path d="M8 5v14M8 19l-3-3M8 19l3-3M16 19V5M16 5l-3 3M16 5l3 3"/></svg>Ordres</a>
 <a href="#alertes"><svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0112 0v5l1.500 2h-15zM10 20.500h4"/></svg><span>Alertes <em id="badge"></em></span></a>
 </div></nav>
-<script type="module" src="app.js?v=11"></script>
+<script type="module" src="app.js?v=12"></script>
 </body>
 </html>
