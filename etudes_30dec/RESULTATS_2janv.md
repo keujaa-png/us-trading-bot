@@ -78,3 +78,9 @@ Scripts `commos.py`, `commos2.py`, `commos3.py`, `stag.py`, `stag2.py`. Données
 - Seule la tendance marche (+6,9 pts/an quand le panier monte sur 12 mois, +0,3 sinon), mais ajoutée au robot : +0,5 pt/an et perte max de 13,1 à 16,0 %. Dual Momentum prend déjà énergie, matériaux et or.
 - Stagflation, partie rejouable (Dual Momentum, tendance x2, or, Trésor, Trésor 2 ans ; environ un tiers du gain actuel) : 1966-82 +16,1 %/an, perte 35 % (actions +7,5 %, 48 % ; inflation 6,8 %). 1973-74 +12,1 %/an (sans or : -0,2 %). 1977-81 +7,8 %/an pour 10,0 % d'inflation. Fin de mois : -0,8 pt/an.
 - Point faible : Trésor 2 ans à taille fixe 3x en 1981 (agitation x5). Plafond à 8 % d'agitation : perte 1977-81 de 35 à 26 %, coût 0,2 pt/an sur 2011-26. Proposé à Jack, pas encore en place.
+
+# Autres pays si les États-Unis ne montent plus (2 janv. 2027, question de Jack)
+Scripts `monde.py`, `monde2.py`, `monde3.py`. 19 ETF de pays cotés à New York, puis pays de Ken French (1975-2025, mensuel).
+- Le robot ne dépend pas d'une hausse US : 2011-26, +54 %/an les jours où S&P et Nasdaq sont sous leur moyenne 200 j (13 % du temps), +38 %/an quand les deux montent.
+- 12 règles (relais vers 1 ou 3 pays dès que les US passent sous leur moyenne, pays ajoutés à Dual Momentum en permanence, poche de pays, fort contre faible, tendance) : aucune retenue. Relais : +0,9 à +1,8 pt/an mais perte max de 13 à 15-20 %. Pays en permanence : -3,3 pt/an sur 2011-26.
+- Bascule « secteurs + pays dans Dual Momentum seulement si le monde (EFA et EEM) bat le S&P sur 3 ans » : 0,0 pt/an sur 2011-26 (éteinte 97 % du temps), +1,7 pt/an sur 2000-10 et +5,1 sur 2003-07 (partie rejouable). Hors échantillon, Dual Momentum seul : 1978-89 +22,9 %/an contre +13,7 % (perte 37 % contre 27 %), 1990-2002 +9,2 % contre +11,7 %, 1978-2025 +13,9 % contre +12,0 %. Ne passe pas le critère de +1 pt/an sur 2011-26 : c'est une assurance. Proposée à Jack, pas en place. Éteinte au 28 déc. 2026.
