@@ -1,14 +1,17 @@
-"""Trésor américain en futures, chez IBKR seulement (choix de Jack, 2 janv. 2027). Deux règles indépendantes, sur deux contrats différents.
+"""Stratégies en futures, chez IBKR seulement (choix de Jack, 2 janv. 2027). Quatre règles indépendantes, sur des contrats différents.
 
-1. Tendance du 2 ans (contrat ZT) : 3 fois le capital, à l'achat si le 2 ans (SHY) a battu l'argent placé à court terme (BIL) sur 9 et 12 mois,
+1. Tendance du 2 ans (ZT) : 3 fois le capital, à l'achat si le 2 ans (SHY) a battu l'argent placé à court terme (BIL) sur 9 et 12 mois,
    à la vente s'il a fait moins bien sur les deux, rien si les deux ne sont pas d'accord. Décidé à la dernière clôture du mois.
-2. Fin de mois (contrat UB, ou MWN dix fois plus petit si le compte est petit) : 30 % du capital, à l'achat pendant les 5 dernières séances du mois,
+2. Fin de mois, Trésor américain à 30 ans (UB, ou MWN dix fois plus petit si le compte est petit) : 30 % du capital, à l'achat pendant les 5 dernières séances du mois,
    à la vente pendant les 5 premières.
+3. Fin de mois, obligations à 10 ans du Canada (CGB) et d'Australie (XT) : même règle, 65 % et 43 % du capital (tailles calées sur les ETF de l'étude).
+4. Devancer les fonds de pension (Harvey, Mazzoleni et Melone, 2025) : S&P 500 (MES) contre Trésor à 10 ans (ZN). Un fonds 60/40 dont les actions ont trop monté
+   va en vendre et acheter des obligations : on le fait avant lui. Moyenne de deux signaux (écart au-delà d'un seuil, rendez-vous de fin de mois), à demi-taille, revue chaque jour.
 
-La position voulue se recalcule chaque jour à partir du calendrier et des prix : rien à sauvegarder, un passage manqué est rattrapé le lendemain.
-Les contrats changent d'échéance tout seuls avant la livraison.
+Tout se recalcule chaque jour à partir du calendrier et des prix : rien à sauvegarder, un passage manqué est rattrapé le lendemain.
+Les contrats changent d'échéance tout seuls avant la livraison. IBKR_SANS=CGB,XT coupe les contrats cités.
 
-    COURTIER=ibkr python bot_taux.py --verifier     # signal, positions voulues, taille des contrats ; n'envoie RIEN
+    COURTIER=ibkr python bot_taux.py --verifier     # signaux, positions voulues, taille des contrats ; n'envoie RIEN
 """
 import logging
 import os
@@ -30,10 +33,17 @@ import bot_zone as bz
 DUREES = (189, 252)     # 9 et 12 mois, en séances
 EXPO_2ANS = 3.0         # un contrat à 2 ans bouge très peu : 3 fois le capital reste un petit pari
 EXPO_MOIS = 0.30
+EXPO_CANADA, EXPO_AUSTRALIE = 0.65, 0.43
 SEANCES = 5
-ECART = 0.10            # en fin de mois, la taille du 2 ans est remise à jour au-delà de 10 % d'écart
-DEUX_ANS, LONG = ("ZT",), ("UB", "MWN")
-TITRES = tuple(x + s for x in DEUX_ANS + LONG for s in "+-")
+ECART = 0.10            # la taille est remise à jour au-delà de 10 % d'écart
+SEUILS = [i / 1000 for i in range(26)]      # fonds 60/40 qui rééquilibrent à partir de 0 à 2,5 % d'écart
+ECHELLE, PLAFOND = 0.015, 3.0
+TAILLE_FONDS = 0.5
+ZN_POUR_IEF = 1.25      # le contrat ZN bouge de 0,80 quand IEF, l'ETF de l'étude, bouge de 1
+SANS = {x.strip().upper() for x in os.getenv("IBKR_SANS", "").split(",") if x.strip()}
+DEUX_ANS, LONG, CANADA, AUSTRALIE, ACTIONS, DIX_ANS = ("ZT",), ("UB", "MWN"), ("CGB",), ("XT",), ("MES",), ("ZN",)
+NOMS = {"ZT": "Trésor 2 ans", "UB": "Trésor 30 ans", "MWN": "Trésor 30 ans", "CGB": "Canada 10 ans", "XT": "Australie 10 ans", "MES": "S&P 500", "ZN": "Trésor 10 ans"}
+TITRES = tuple(x + s for x in DEUX_ANS + LONG + CANADA + AUSTRALIE + ACTIONS + DIX_ANS if x not in SANS for s in "+-")
 log = logging.getLogger("Taux")
 
 
@@ -48,23 +58,49 @@ def place(jour, seances: list) -> tuple:
     return sum(s <= jour for s in m), sum(s > jour for s in m)
 
 
-def expo_mois(jour, seances: list) -> float:
+def expo_mois(jour, seances: list, taille: float = EXPO_MOIS) -> float:
     """Exposition voulue après la clôture de ce jour : achat avant les 5 dernières séances, vente à découvert avant les 5 premières."""
     rang, reste = place(jour, seances)
     if 1 <= reste <= SEANCES:
-        return EXPO_MOIS
-    return -EXPO_MOIS if reste == 0 or rang < SEANCES else 0.0
+        return taille
+    return -taille if reste == 0 or rang < SEANCES else 0.0
 
 
-def clotures(dc) -> pd.DataFrame:
-    """SHY et BIL, dividendes compris, avec le dernier prix comme clôture du jour."""
-    now, titres = datetime.now(timezone.utc), ["SHY", "BIL"]
-    d = dc.get_stock_bars(StockBarsRequest(symbol_or_symbols=titres, timeframe=TimeFrame.Day, start=now - timedelta(days=460),
-                                           end=now.replace(hour=0, minute=0, second=0, microsecond=0), adjustment=Adjustment.ALL, feed=DataFeed.IEX)).df["close"].unstack(level=0)
+def clotures(dc, titres=("SHY", "BIL"), jours: int = 460) -> pd.DataFrame:
+    """Clôtures, dividendes compris, avec le dernier prix comme clôture du jour."""
+    now, titres = datetime.now(timezone.utc), list(titres)
+    d = dc.get_stock_bars(StockBarsRequest(symbol_or_symbols=titres, timeframe=TimeFrame.Day, start=now - timedelta(days=jours),
+                                           end=now.replace(hour=0, minute=0, second=0, microsecond=0), adjustment=Adjustment.ALL, feed=DataFeed.SIP)).df["close"].unstack(level=0)
     d.index = pd.DatetimeIndex(d.index).tz_convert(bz.NY).normalize().tz_localize(None)
     t = dc.get_stock_latest_trade(StockLatestTradeRequest(symbol_or_symbols=titres, feed=DataFeed.IEX))
     d.loc[pd.Timestamp(bz.datetime.now(bz.NY).date())] = {s: float(t[s].price) for s in titres}
     return d[titres].sort_index().dropna()
+
+
+def poids_fonds(d: pd.DataFrame, jour, seances: list) -> float:
+    """Exposition au S&P 500 voulue après la clôture de ce jour (l'inverse en Trésor à 10 ans). `d` : SPY et IEF, dividendes compris, sur 2 ans au moins."""
+    d = d[d.index <= pd.Timestamp(jour)]
+    if len(d) < 400 or d.index[-1] != pd.Timestamp(jour):
+        raise ValueError(f"{len(d)} jours de prix, dernier le {d.index[-1]:%d/%m/%Y}" if len(d) else "aucun prix")
+    r = d.pct_change().fillna(0.0).to_numpy()
+    derive = lambda w, x: w * (1 + x[0]) / (w * (1 + x[0]) + (1 - w) * (1 + x[1]))
+    seuil = 0.0
+    for s in SEUILS:                            # écart du fonds ce soir, pour chaque seuil de rééquilibrage
+        w = 0.6
+        for x in r:
+            w = derive(w, x); e = w - 0.6
+            if abs(e) > s:
+                w = 0.6
+        seuil += e / len(SEUILS)
+    fin = np.append(d.index[1:].to_period("M") != d.index[:-1].to_period("M"), False)
+    w, mois = 0.6, []
+    for x, f in zip(r, fin):                    # fonds remis à 60/40 au dernier jour de chaque mois
+        w = derive(w, x); mois.append(w - 0.6)
+        if f:
+            w = 0.6
+    reste = place(jour, seances)[1]
+    rdv = -np.sign(mois[-1]) if 1 <= reste <= SEANCES else np.sign(mois[-4]) if reste == 0 else 0.0      # 1re séance du mois suivant : le mouvement se défait
+    return float(np.clip((-seuil / ECHELLE + rdv) / 2, -PLAFOND, PLAFOND) * TAILLE_FONDS)
 
 
 def signal_2ans(d: pd.DataFrame, jour, fin_de_mois: bool) -> float:
@@ -89,7 +125,8 @@ def ordre(tc, titre: str, nb: int, jour, action: str) -> bool:
         return False
     o = bz.attendre(tc, o.id, 12)
     if o.status != OrderStatus.FILLED:
-        log.error(f"{ident} non exécuté (statut {o.status}).")
+        tc.cancel_order_by_id(o.id)             # marché fermé (jour férié au Canada ou en Australie) : nouvel essai demain
+        log.error(f"{ident} non exécuté (statut {o.status}), ordre retiré.")
         return False
     log.info(f"{ident} : {nb:+d} {titre} à {float(o.filled_avg_price):.3f}")
     return True
@@ -106,6 +143,9 @@ def choisir(tc, contrats: tuple, expo: float, capital: float) -> tuple:
 
 def aligner(tc, contrats: tuple, expo: float, capital: float, jour, retailler: bool = False):
     """Amène la position sur ces contrats à l'exposition voulue."""
+    contrats = tuple(c for c in contrats if c not in SANS)
+    if not contrats:
+        return
     tenu = {p.symbol: int(round(float(p.qty))) for p in tc.get_all_positions() if p.symbol[:-1] in contrats}
     cote = "+" if expo > 0 else "-"
     bon = bool(expo) and len(tenu) == 1 and next(iter(tenu))[-1] == cote and not tc.a_rouler(next(iter(tenu)))
@@ -114,9 +154,11 @@ def aligner(tc, contrats: tuple, expo: float, capital: float, jour, retailler: b
     if bon:
         (t, q), = tenu.items()
         n = int(round(abs(expo) * capital / tc.valeur(t)))
-        if n and abs(n - q) > max(ECART * q, 0.5):
-            ordre(tc, t, n - q, jour, "taille")
-        return
+        if n:
+            if abs(n - q) > max(ECART * q, 0.5):
+                ordre(tc, t, n - q, jour, "taille")
+            return
+        expo = 0.0                  # moins d'un demi-contrat : on ferme
     for t, q in tenu.items():
         if not ordre(tc, t, -q, jour, "fermer"):
             return                  # jamais deux positions à la fois ; nouvel essai demain
@@ -124,72 +166,110 @@ def aligner(tc, contrats: tuple, expo: float, capital: float, jour, retailler: b
         return
     t, n = choisir(tc, contrats, expo, capital)
     if n < 1:
-        log.warning(f"Capital trop petit pour un contrat {t[:-1]} ({tc.valeur(t):,.0f} $) : pas de position.")
+        if not retailler:
+            log.warning(f"Capital trop petit pour un contrat {t[:-1]} ({tc.valeur(t):,.0f} $) : pas de position.")
         return
     ordre(tc, t, n, jour, "ouvrir")
 
 
-def agir(prevu=None):
-    """75 s avant la clôture."""
+def preparer():
+    """(tc, dc, jour, séances) si la Bourse est ouverte et le calendrier lisible, sinon None."""
     tc, dc = bz.clients()
     jour = bz.datetime.now(bz.NY).date()
     if not tc.get_clock().is_open:
-        return
+        return None
     seances = calendrier(tc, jour)
     if len(seances) < 15 or jour not in seances:
-        log.error("Calendrier de la Bourse incomplet : positions sur le Trésor inchangées.")
-        return
-    capital, dernier = float(tc.get_account().equity), place(jour, seances)[1] == 0
-    aligner(tc, LONG, expo_mois(jour, seances), capital, jour)
+        log.error("Calendrier de la Bourse incomplet : positions en futures inchangées.")
+        return None
+    return tc, dc, jour, seances
+
+
+def sans_casse(quoi: str, f):
+    """Une règle en panne ne doit pas empêcher les autres de passer leurs ordres."""
     try:
-        s = signal_2ans(clotures(dc), jour, dernier)
+        f()
     except Exception as e:
-        log.error(f"Signal du 2 ans illisible ({type(e).__name__} {e}) : position inchangée.")
+        log.error(f"{quoi} : {type(e).__name__} {e}. Position inchangée.")
+
+
+def agir(prevu=None):
+    """Quelques minutes avant la clôture de New York : tout sauf l'Australie."""
+    p = preparer()
+    if not p:
         return
-    log.info(f"Trésor : 2 ans {s:+.0f} (3x le capital), fin de mois {expo_mois(jour, seances):+.0%}")
-    aligner(tc, DEUX_ANS, EXPO_2ANS * s, capital, jour, retailler=dernier)
+    tc, dc, jour, seances = p
+    capital, dernier = float(tc.get_account().equity), place(jour, seances)[1] == 0
+
+    def fonds():
+        w = poids_fonds(clotures(dc, ("SPY", "IEF"), 1100), jour, seances)
+        log.info(f"Fonds de pension : S&P 500 {w:+.0%}, Trésor 10 ans {-w * ZN_POUR_IEF:+.0%}")
+        aligner(tc, ACTIONS, w, capital, jour, retailler=True)
+        aligner(tc, DIX_ANS, -w * ZN_POUR_IEF, capital, jour, retailler=True)
+
+    def deux_ans():
+        s = signal_2ans(clotures(dc), jour, dernier)
+        log.info(f"Trésor : 2 ans {s:+.0f} ({EXPO_2ANS:g}x le capital), fin de mois {expo_mois(jour, seances):+.0%}")
+        aligner(tc, DEUX_ANS, EXPO_2ANS * s, capital, jour, retailler=dernier)
+    sans_casse("Trésor de fin de mois", lambda: aligner(tc, LONG, expo_mois(jour, seances), capital, jour))
+    sans_casse("Fonds de pension", fonds)
+    sans_casse("Canada de fin de mois", lambda: aligner(tc, CANADA, expo_mois(jour, seances, EXPO_CANADA), capital, jour))
+    sans_casse("Trésor 2 ans", deux_ans)
+
+
+def australie(prevu=None):
+    """Le matin à New York : Sydney a fini sa séance de jour et cote encore la nuit. À la clôture de New York, elle est souvent fermée."""
+    p = preparer()
+    if p:
+        tc, _, jour, seances = p
+        sans_casse("Australie de fin de mois", lambda: aligner(tc, AUSTRALIE, expo_mois(jour, seances, EXPO_AUSTRALIE), float(tc.get_account().equity), jour))
 
 
 def anomalies(tc, jour, part: dict) -> list:
     """Après la clôture."""
     seances, r = calendrier(tc, jour), []
-    e, tenu = expo_mois(jour, seances), {k: v for k, v in part.items() if k[:-1] in LONG}
-    if e and tenu and set(k[-1] for k in tenu) != {"+" if e > 0 else "-"} or not e and tenu:
-        r.append(f"Trésor de fin de mois : position {', '.join(tenu)} anormale après la clôture.")
-    for c, maxi in ((DEUX_ANS, 1.25 * EXPO_2ANS), (LONG, 2 * EXPO_MOIS)):
+    e = expo_mois(jour, seances)
+    for c in (LONG, CANADA, AUSTRALIE):
+        tenu = {k: v for k, v in part.items() if k[:-1] in c}
+        if tenu and (not e or set(k[-1] for k in tenu) != {"+" if e > 0 else "-"}):
+            r.append(f"Fin de mois : position {', '.join(tenu)} anormale après la clôture.")
+    for c, maxi in ((DEUX_ANS, 1.25 * EXPO_2ANS), (LONG, 2 * EXPO_MOIS), (CANADA, 1.6 * EXPO_CANADA), (AUSTRALIE, 1.6 * EXPO_AUSTRALIE),
+                    (ACTIONS, 1.2 * PLAFOND * TAILLE_FONDS), (DIX_ANS, 1.2 * PLAFOND * TAILLE_FONDS * ZN_POUR_IEF)):
         t = {k: v for k, v in part.items() if k[:-1] in c}
         if len(t) > 1 or sum(t.values()) > maxi:
-            r.append("Trop de contrats sur le Trésor : " + ", ".join(f"{k} {v:.0%} du compte" for k, v in t.items()) + ".")
+            r.append("Trop de contrats : " + ", ".join(f"{k} {v:.0%} du compte" for k, v in t.items()) + ".")
     return r
 
 
 def rapport() -> str:
-    import ibkr
     tc, _ = bz.clients()
     o = [x for x in tc.get_orders(GetOrdersRequest(status=QueryOrderStatus.CLOSED, limit=500, symbols=list(TITRES))) if float(x.filled_qty or 0) > 0]
     if not o:
-        return "Trésor en futures : pas encore d'ordre."
+        return "Futures (obligations et fonds de pension) : pas encore d'ordre."
     pos, txt = {p.symbol: p for p in tc.get_all_positions()}, []
-    for nom, contrats in (("2 ans", DEUX_ANS), ("fin de mois", LONG)):
+    for nom, contrats in (("Trésor 2 ans", DEUX_ANS), ("fin de mois", LONG + CANADA + AUSTRALIE), ("fonds de pension", ACTIONS + DIX_ANS)):
         gain = 0.0
         for c in contrats:
             for s, cote in (("+", 1), ("-", -1)):
-                v = lambda x: float(x.filled_qty) * float(x.filled_avg_price) * ibkr.FUTURES[c][1]
-                flux = sum(v(x) * (1 if x.side == OrderSide.SELL else -1) for x in o if x.symbol == c + s)
+                lot = [x for x in o if x.symbol == c + s]
+                flux = sum(float(x.filled_qty) * tc.montant(c, float(x.filled_avg_price)) * (1 if x.side == OrderSide.SELL else -1) for x in lot)
                 gain += cote * (flux + (float(pos[c + s].market_value) if c + s in pos else 0))
         txt.append(f"{nom} {gain:+,.0f} $")
-    return "Trésor en futures, avant frais : " + ", ".join(txt)
+    return "Futures, avant frais : " + ", ".join(txt)
 
 
 def verifier():
     tc, dc = bz.clients()
     jour = bz.datetime.now(bz.NY).date()
     seances, capital = calendrier(tc, jour), float(tc.get_account().equity)
-    log.info(f"Fin de mois : exposition voulue {expo_mois(jour, seances):+.0%} du capital.")
-    log.info(f"2 ans : signal {signal_2ans(clotures(dc), jour, place(jour, seances)[1] == 0):+.0f}.")
-    for c, e in ((DEUX_ANS, EXPO_2ANS), (LONG, EXPO_MOIS)):
+    log.info(f"Fin de mois : exposition voulue {expo_mois(jour, seances):+.0%} du capital en Trésor 30 ans.")
+    log.info(f"Trésor 2 ans : signal {signal_2ans(clotures(dc), jour, place(jour, seances)[1] == 0):+.0f}.")
+    log.info(f"Fonds de pension : S&P 500 {poids_fonds(clotures(dc, ('SPY', 'IEF'), 1100), jour, seances):+.0%} du capital.")
+    for c, e in ((DEUX_ANS, EXPO_2ANS), (LONG, EXPO_MOIS), (CANADA, EXPO_CANADA), (AUSTRALIE, EXPO_AUSTRALIE)):
+        if c[0] in SANS:
+            continue
         t, n = choisir(tc, c, e, capital)
-        log.info(f"{t[:-1]} : {tc.valeur(t):,.0f} $ par contrat, il en faudrait {n}.")
+        log.info(f"{NOMS[t[:-1]]} ({t[:-1]}) : {tc.valeur(t):,.0f} $ par contrat, {n} contrats à chaque passage.")
     log.info("Aucun ordre envoyé.")
 
 

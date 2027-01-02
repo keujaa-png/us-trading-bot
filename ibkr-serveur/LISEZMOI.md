@@ -1,16 +1,16 @@
 # Les robots sur Interactive Brokers
 
-Les robots, avec les mêmes règles que sur Alpaca, plus le Trésor en futures. Les prix et les signaux viennent d'Alpaca (gratuit), le compte et les ordres d'IBKR.
+Les robots, avec les mêmes règles que sur Alpaca, plus les contrats à terme (Nasdaq, obligations, S&P 500). Les prix et les signaux viennent d'Alpaca (gratuit), le compte et les ordres d'IBKR.
 
 ## Ce qu'il faut
 
 1. **Un compte IBKR réservé aux robots**, sur marge, vide au départ. Portail client → icône utilisateur → Settings → Open an Additional Account.
-   Les robots se règlent sur la valeur totale du compte et ferment toutes les positions sur le Nasdaq (QQQ, TQQQ, SQQQ, MNQ) et sur les futures du Trésor (ZT, UB, MWN) qu'ils y trouvent : ne le partage pas.
+   Les robots se règlent sur la valeur totale du compte et ferment toutes les positions sur le Nasdaq (QQQ, TQQQ, SQQQ, MNQ) et sur les contrats ZT, UB, MWN, ZN, CGB, XT et MES qu'ils y trouvent : ne le partage pas.
 2. **Un second identifiant, créé sur ce compte** (Settings → Users & Access Rights), avec le droit de trader mais pas celui de retirer de l'argent.
    IBKR n'accepte qu'une session par identifiant : avec le tien, ouvrir l'application IBKR couperait les robots.
 3. **Les autorisations** de trading (Settings → Trading Permissions) : actions US, et « Complex or Leveraged Exchange Traded Products » pour SSO, QLD et VIXY, et « Futures » pour les États-Unis
-   (MNQ au CME ; ZT, UB et MWN au CBOT). Le compte paper reprend les autorisations du compte réel. Sans les futures, écris `IBKR_FUTURES=non` dans `.env`.
-   Avec moins de 500 000 $ environ, les contrats du Trésor sont trop gros pour suivre les tailles prévues.
+   (MNQ et MES au CME ; ZT, UB, MWN et ZN au CBOT), le Canada (CGB à Montréal) et l'Australie (XT à Sydney). Le compte paper reprend les autorisations du compte réel. Sans les futures, écris `IBKR_FUTURES=non` dans `.env`. Sans le Canada ou l'Australie, `IBKR_SANS=CGB,XT`.
+   Avec moins de 500 000 $ environ, les contrats sur obligations sont trop gros pour suivre les tailles prévues.
 4. **Des dollars** sur le compte. Si tu verses des HKD, convertis-les, sinon IBKR te prête des dollars avec intérêts.
 5. **Un serveur** Ubuntu 24.04 avec 4 Go de mémoire, allumé en permanence.
 6. **healthchecks.io** (gratuit, conseillé) : un « check » avec une période de 5 minutes et une tolérance de 45 minutes. Il t'écrit si les robots s'arrêtent ou signalent une erreur.
@@ -56,7 +56,7 @@ Tout vendre : dans l'application IBKR, après avoir arrêté les robots.
 ## Garde-fous
 
 - Compte réel refusé sans son numéro exact ; compte qui contient déjà des titres refusé au premier démarrage.
-- Jamais d'action vendue à découvert, jamais deux fois le même ordre, aucun achat d'actions au-delà de 105 % du capital (2,1 fois pour MNQ, 3,4 fois pour ZT, 0,7 fois pour UB), simulation de marge chez IBKR avant chaque achat.
+- Jamais d'action vendue à découvert, jamais deux fois le même ordre, aucun achat d'actions au-delà de 105 % du capital (2,1 fois pour MNQ, 3,4 fois pour ZT, un plafond propre à chaque autre contrat), simulation de marge chez IBKR avant chaque achat.
 - Si IBKR ne répond pas à un ordre en 10 secondes, il est annulé.
 - Le code du serveur ne se met pas à jour tout seul : une modification du dépôt ne touche jamais l'argent réel sans une nouvelle installation.
 - Rien n'est publié : l'app iPhone ne montre que le compte paper Alpaca.

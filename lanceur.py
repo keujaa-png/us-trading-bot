@@ -47,7 +47,7 @@ ZONE_ACTIVE = True                     # False pour couper la zone de bruit (TQQ
 SOIR_ACTIF = True                      # False pour couper l'achat du soir (TQQQ)
 PROTECTION_ACTIVE = True               # False pour couper la protection krach (VIXY)
 TRESOR_ACTIF = not bz.FUTURES          # False pour couper le Trésor de fin de mois (TMF) ; remplacé par les futures chez IBKR
-TAUX_ACTIF = bz.FUTURES                # Trésor en futures, chez IBKR seulement : tendance du 2 ans et fin de mois (bot_taux.py)
+TAUX_ACTIF = bz.FUTURES                # stratégies en futures, chez IBKR seulement (bot_taux.py)
 TOLERANCE = timedelta(minutes=8)       # au-delà, un rendez-vous manqué est abandonné
 MARGE = timedelta(minutes=22)          # pas de relais si un rendez-vous approche : GitHub met parfois plusieurs minutes à démarrer
 
@@ -178,7 +178,8 @@ def programme(ouverture: datetime, fermeture: datetime, reequilibrage: bool = Fa
         p.append((fermeture - timedelta(minutes=3), "protection-lecture", bot_protection.lire))
         p.append((fermeture - timedelta(seconds=90), "protection", bot_protection.agir))
     if TAUX_ACTIF:
-        p.append((fermeture - timedelta(seconds=75), "taux", bot_taux.agir))
+        p.append((fermeture - timedelta(seconds=270), "taux", bot_taux.agir))
+        p.append((ouverture + timedelta(minutes=35), "australie", bot_taux.australie))
     if TRESOR_ACTIF:
         p.append((fermeture - timedelta(seconds=75), "tresor", bot_tresor.agir))
     if SOIR_ACTIF:

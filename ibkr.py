@@ -34,8 +34,11 @@ LECTURES = StartupFetch.POSITIONS | StartupFetch.ORDERS_OPEN | StartupFetch.ORDE
 REPOS = 60                  # secondes sans usage après lesquelles la connexion est refaite (elle n'est pas lue entre deux rendez-vous)
 ORDRE_MAX = 1.05            # aucun achat ne dépasse 105 % du capital, quoi que demande un robot
 # Contrats à terme. Un robot en voit deux « titres » : « MNQ+ » (contrats achetés) et « MNQ- » (contrats vendus), toujours en quantité positive ; acheter « MNQ- », c'est vendre le contrat.
-# bourse, dollars par point, ETF qui suit le même marché et rapport de prix de secours, ordre maximal en fois le capital, jours d'avance pour passer à l'échéance suivante
-FUTURES = {"MNQ": ("CME", 2, "QQQ", 41.5, 2.1, 7), "ZT": ("CBOT", 2000, "SHY", 1.256, 3.4, 7), "UB": ("CBOT", 1000, "TLT", 1.344, 0.7, 12), "MWN": ("CBOT", 100, "TLT", 1.344, 0.7, 12)}
+# bourse, montant par point, ETF qui suit le même marché et rapport de prix de secours, ordre maximal en fois le capital, jours d'avance pour passer à l'échéance suivante
+FUTURES = {"MNQ": ("CME", 2, "QQQ", 41.5, 2.1, 7), "ZT": ("CBOT", 2000, "SHY", 1.256, 3.4, 7), "UB": ("CBOT", 1000, "TLT", 1.344, 0.7, 12), "MWN": ("CBOT", 100, "TLT", 1.344, 0.7, 12),
+           "MES": ("CME", 5, "SPY", 10.11, 1.7, 7), "ZN": ("CBOT", 1000, "IEF", 1.17, 2.1, 7), "CGB": ("CDE", 1000, "IEF", 1.288, 0.9, 12), "XT": ("SNFE", 1000, "IEF", 1.062, 0.7, 8)}
+DEVISES = {"CGB": ("CAD", "FXC", 0.010234), "XT": ("AUD", "FXA", 0.010089)}      # devise, ETF qui la suit, valeur d'une unité de la devise pour 1 $ d'ETF
+TROISIEME_VENDREDI = ("MNQ", "MES")
 FINIS = {OrderStatus.FILLED, OrderStatus.CANCELED, OrderStatus.REJECTED, OrderStatus.EXPIRED}
 ETATS = {"Filled": OrderStatus.FILLED, "Cancelled": OrderStatus.CANCELED, "ApiCancelled": OrderStatus.CANCELED, "Inactive": OrderStatus.REJECTED}
 log = logging.getLogger("IBKR")
@@ -56,15 +59,25 @@ def racine(titre: str) -> tuple:
 
 
 def echeance(nom: str, jour) -> str:
-    """Mois du contrat à traiter ce jour-là (mars, juin, septembre, décembre), en quittant le précédent assez tôt : avant la livraison pour le Trésor, avant le 3e vendredi pour le Nasdaq."""
+    """Mois du contrat à traiter ce jour-là (mars, juin, septembre, décembre), en quittant le précédent assez tôt : avant la livraison pour les obligations, avant le 3e vendredi pour les indices."""
     a, m = jour.year, (jour.month + 2) // 3 * 3
     while True:
         fin = datetime(a, m, 1).date()
-        if nom == "MNQ":
+        if nom in TROISIEME_VENDREDI:
             fin += timedelta(days=(4 - fin.weekday()) % 7 + 14)
+        elif nom == "XT":               # Sydney : le 15 du mois
+            fin += timedelta(days=14)
         if fin > jour + timedelta(days=FUTURES[nom][5]):
             return f"{a}{m:02d}"
         a, m = (a + 1, 3) if m == 12 else (a, m + 3)
+
+
+def montant_local(nom: str, cours: float) -> float:
+    """Valeur d'un contrat dans sa devise. À Sydney, le cours est 100 moins le taux : on en tire le prix de l'obligation (10 ans, coupon de 6 %)."""
+    if nom != "XT":
+        return cours * FUTURES[nom][1]
+    y = (100 - cours) / 200
+    return 1000 * (sum(3 / (1 + y) ** k for k in range(1, 21)) + 100 / (1 + y) ** 20)
 
 
 def nombre(x, defaut=0.0) -> float:
@@ -221,16 +234,16 @@ class Compte:
             if not q:
                 continue
             if c.secType == "FUT" and c.symbol in FUTURES:
-                titre, points = c.symbol + ("+" if q > 0 else "-"), FUTURES[c.symbol][1]
-                px = (cours.get(c.conId) or nombre(p.avgCost) / points) * points
-                a = futures.setdefault(titre, [0.0, 0.0, 0.0, []]); a[0] += abs(q); a[1] += abs(q) * px; a[2] += q * (px - nombre(p.avgCost)); a[3].append(c.conId)
+                titre = c.symbol + ("+" if q > 0 else "-")
+                px = self.montant(c.symbol, cours.get(c.conId) or self._cours(c.symbol, c))
+                a = futures.setdefault(titre, [0.0, 0.0, []]); a[0] += abs(q); a[1] += abs(q) * px; a[2].append(c.conId)
                 continue
             action = c.secType == "STK" and c.currency == "USD"
             nom = c.symbol if action else f"{c.symbol}/{c.secType}/{c.currency}"      # inconnu des robots : signalé après la clôture
             px = cours.get(c.conId) or (self._prix(nom) if action else nombre(p.avgCost))
             out.append(SimpleNamespace(symbol=nom, qty=str(q), market_value=str(q * px), current_price=str(px), avg_entry_price=str(nombre(p.avgCost)),
                                        unrealized_pl=str(q * (px - nombre(p.avgCost)))))
-        return out + [SimpleNamespace(symbol=t, qty=str(q), market_value=str(v), current_price=str(v / q), avg_entry_price="0", unrealized_pl=str(gain), contrats=ids) for t, (q, v, gain, ids) in futures.items()]
+        return out + [SimpleNamespace(symbol=t, qty=str(q), market_value=str(v), current_price=str(v / q), avg_entry_price="0", unrealized_pl="0", contrats=ids) for t, (q, v, ids) in futures.items()]
 
     # --- contrats à terme
 
@@ -246,8 +259,14 @@ class Compte:
         return any(c.conId != vise for c, _ in self._tenus(titre))
 
     def valeur(self, titre: str) -> float:
-        """Montant en dollars d'un contrat : cours x dollars par point."""
-        return self._cours(racine(titre)[0], self._contrat(titre)) * FUTURES[racine(titre)[0]][1]
+        """Montant d'un contrat, en dollars."""
+        nom = racine(titre)[0]
+        return self.montant(nom, self._cours(nom, self._contrat(titre)))
+
+    def montant(self, nom: str, cours: float) -> float:
+        """Le même, pour un cours donné. Le change vient d'un ETF sur la devise : il ne sert qu'à dimensionner."""
+        _, etf, rapport = DEVISES.get(nom, ("USD", None, 1.0))
+        return montant_local(nom, cours) * (self._prix(etf) * rapport if etf else 1.0)
 
     def _cours(self, nom: str, contrat) -> float:
         """Cours du contrat, pour dimensionner seulement. Lu une fois par jour chez IBKR (différé de 15 min, gratuit), puis suivi avec l'ETF du même marché."""
@@ -256,6 +275,8 @@ class Compte:
         if self.rapports.get(nom, (None,))[0] != jour:
             r = None
             try:
+                if not contrat.exchange:
+                    contrat.exchange = FUTURES[nom][0]
                 ib = self._pret(); ib.reqMarketDataType(3)
                 t = ib.reqTickers(contrat)[0]
                 r = next((x / prix for x in (nombre(t.marketPrice()), nombre(t.close)) if x == x and x > 0), None)
@@ -286,11 +307,11 @@ class Compte:
         nom, _ = racine(titre)
         cle = (nom, echeance(nom, datetime.now(NY).date())) if nom else titre
         if cle not in self.contrats:
-            c = Future(nom, cle[1], FUTURES[nom][0], currency="USD") if nom else Stock(titre, "SMART", "USD")
+            c = Future(nom, cle[1], FUTURES[nom][0], currency=DEVISES.get(nom, ("USD",))[0]) if nom else Stock(titre, "SMART", "USD")
             ok = self._pret().qualifyContracts(c)
             if not ok or ok[0] is None or not ok[0].conId:
                 raise APIError(f"{titre} introuvable chez IBKR.")
-            if nom and nombre(ok[0].multiplier, FUTURES[nom][1]) != FUTURES[nom][1]:
+            if nom and nom != "XT" and nombre(ok[0].multiplier, FUTURES[nom][1]) != FUTURES[nom][1]:
                 raise APIError(f"{nom} : taille de contrat inattendue ({ok[0].multiplier}).")
             self.contrats[cle] = ok[0]
         return self.contrats[cle]
@@ -411,6 +432,14 @@ class Compte:
         self._actualiser()
         return self.journal.lire(ident)[0]
 
+    def cancel_order_by_id(self, ident: str):
+        """Retire un ordre resté en attente (marché fermé, par exemple) : il ne doit pas partir plus tard."""
+        for t in self._ouverts():
+            if t.order.orderRef == ident:
+                self.ib.cancelOrder(t.order)
+                self.ib.sleep(2)
+                self._suivre(t)
+
     def get_orders(self, r) -> list:
         titres = set(r.symbols or [])
         self._actualiser()
@@ -466,11 +495,12 @@ def verifier() -> int:
         try:
             x = c.get_asset(t)
             if racine(t)[0]:
-                dire(True, f"{t[:-1]} {'acheté' if t[-1] == '+' else 'vendu'} : autorisé, échéance {echeance(t[:-1], datetime.now(NY).date())}, {c.valeur(t):,.0f} $ par contrat, marge {float(x.margin_requirement_long):.1f} %")
+                dire(True, f"{bot_taux.NOMS.get(t[:-1], 'Nasdaq')}, {t[:-1]} {'acheté' if t[-1] == '+' else 'vendu'} : autorisé, échéance {echeance(t[:-1], datetime.now(NY).date())}, {c.valeur(t):,.0f} $ par contrat, marge {float(x.margin_requirement_long):.1f} %")
                 continue
             dire(t not in (bz.HAUSSE, bz.BAISSE) or x.marginable, f"{t} : autorisé, marge {float(x.margin_requirement_long):.0f} %" + ("" if x.marginable else " (pas d'achat à crédit : il faut un compte sur marge)"))
         except Exception as e:
-            dire(False, f"{t} : {e}")
+            loin = racine(t)[0] in DEVISES        # Montréal et Sydney demandent parfois une autorisation à part : les autres robots tournent sans elles
+            dire(False, f"{t} : {e}" + (f". Demande l'autorisation à IBKR, ou écris IBKR_SANS={racine(t)[0]} dans .env" if loin else ""), bloque=not loin)
     log.info("Aucun ordre envoyé. " + ("Rien ne bloque." if not pb else f"{pb} point(s) à régler."))
     return pb
 
