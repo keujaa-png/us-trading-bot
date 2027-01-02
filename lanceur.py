@@ -40,6 +40,7 @@ import bot_taux
 import bot_tresor
 import bot_zone as bz
 import notif
+import sante
 import suivi
 
 log = logging.getLogger("Lanceur")
@@ -66,6 +67,7 @@ ALERTES = Alertes()
 
 
 PROCHAIN = {}
+NOMS = {"base": "Dual Momentum", "zone": "zone de bruit", "soir": "achat du soir", "protection": "protection krach", "tresor": "Trésor fin de mois", "deux_ans": "Trésor 2 ans", "mois": "fin de mois", "fonds": "fonds de pension"}
 _etat = {"publie": 0.0, "rates": 0, "ordres": None}
 
 
@@ -120,7 +122,7 @@ def perf_du_mois(jour, seances: list):
     m = e["mois"][-1]
     pc = lambda v: f"{v * 100:+.2f} %".replace(".", ",").replace("-", "−")
     total = e["compte"]["capital"] / e["jours"][0][1] - 1
-    notif.envoyer("mois", f"Perf du mois : {pc(m['p'])}", (f"S&P 500 : {pc(m['spy'])}\n" if m["spy"] is not None else "") + f"Depuis le début : {pc(total)}", "./#compte")
+    notif.envoyer("mois", f"Perf du mois : {pc(m['p'])}", (f"S&P 500 : {pc(m['spy'])}\n" if m["spy"] is not None else "") + f"Depuis le début : {pc(total)}\n" + sante.resume(e.get("sante"), e.get("controle"), NOMS), "./#compte")
 
 
 def base(prevu=None):

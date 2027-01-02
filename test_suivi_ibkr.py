@@ -40,7 +40,7 @@ if __name__ == "__main__":
     f = "/tmp/test-suivi-ibkr/c.json"; os.makedirs(os.path.dirname(f), exist_ok=True); os.path.exists(f) and os.remove(f)
     s = [date(2026, 12, 31), date(2027, 1, 4), date(2027, 1, 5)]; q = lambda m, j, h, mi=0: datetime(2027 if m == 1 else 2026, m, j, h, mi, tzinfo=NY)
     for quand, c in ((q(1, 2, 12), 1e6), (q(1, 3, 12), 1e6), (q(1, 4, 9, 29), 1.0e6), (q(1, 4, 9, 35), 1.001e6), (q(1, 4, 16, 5), 1.002e6), (q(1, 5, 3), 1.003e6), (q(1, 5, 10), 1.004e6)): h = si.courbe(f, c, [x for x in s if x <= quand.date()], quand)
-    assert h["depart"] == ["2027-01-02", 1e6] and h["jours"] == {"2027-01-04": 1.003e6, "2027-01-05": 1.004e6} and len(h["intra"]) == 1, h; print("ok courbe du capital")
+    assert h["depart"] == ["2027-01-02", 1e6] and h["jours"] == {"2027-01-04": 1.003e6, "2027-01-05": 1.004e6} and len(h["intra"]) == 1, h; assert h["gains"]["2027-01-05"] == {}; print("ok courbe du capital")
     # fichier complet, sur un compte fictif qui a tourné trois séances
     H = ti.H; d = tf.tz.barres_simulees(70, seed=8); jours = sorted({k[0] for k in tf.tz.reference(d)})[-4:]; os.environ["IBKR_LEVIER"] = "1.25"; c, ib = tf.installer(d); os.environ["IBKR_JOURNAL"] = "/tmp/test-suivi-ibkr"; j0 = jours[0]
     bx.clotures = lambda dc, titres=("SHY", "BIL"), jours=460: tf.prix(.0001, titres); bx.calendrier = lambda tc, jour: [x.date() for x in pd.bdate_range(jour.replace(day=1), jour + timedelta(days=62))]; si.bt.calendrier = bx.calendrier
@@ -60,6 +60,7 @@ if __name__ == "__main__":
         H.t = datetime(j.year, j.month, j.day, 16, 5, tzinfo=NY); e = si.etat({"t": H.t.isoformat(), "nom": "taux"}); vus.append(e["compte"]["capital"])
     json.dumps(e); p = {x["s"]: x for x in e["positions"]}; assert len(e["jours"]) == 5 and {"ZT", "SSO", "QLD"} <= set(p) and e["compte"]["veille"] == e["jours"][-2][1] and "DU" not in json.dumps({k: v for k, v in e.items() if k != "ordres"}) and c.compte not in json.dumps(e)
     autres = sum(sum(t["gain"] for t in r["trades"]) + r["ouvert"] for r in e["resultats"].values()); assert abs(autres) < 2e5 and {x["qui"] for x in e["ordres"]} >= {"base", "zone", "deux_ans"}, autres
+    x = e["sante"]; assert set(x) == {"robot", "base", *si.NOMS} and {v["n"] for v in x.values()} <= {"v", "o"} and x["zone"]["seances"] == 4 and e["controle"] is None, x
     assert abs(p["ZT"]["part"]) > 3 and p["ZT"]["fut"] and not p["SSO"]["fut"] and .2 < e["regime"]["expo"] < 4; print(f"ok fichier de l'app : {len(e['positions'])} positions, {len(e['ordres'])} ordres, {len(json.dumps(e)) // 1000} ko, sans numéro de compte")
     # compte réel : rien ne part ; panne : les robots ne le voient pas ; clé jamais écrite dans le journal
     envois = []; si.deposer = lambda contenu, cle: envois.append(json.loads(contenu)); os.environ["GIST_TOKEN"] = "ghp_secret123"; assert si.publier() and envois[0]["courtier"] == "ibkr"

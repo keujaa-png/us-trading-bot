@@ -82,6 +82,11 @@ Avec IBKR, la zone et l'achat du soir passent par des contrats à terme sur le N
 Il devance aussi le rééquilibrage des fonds 60/40 (Harvey, Mazzoleni et Melone, NBER 33554) : S&P 500 (MES) contre Trésor 10 ans (ZN), à demi-taille, recalculé chaque soir avant la clôture.
 Simulation 2011-2026 : +50 %/an, perte max 13,1 % (+39 % sans les fonds de pension ni l'étranger). Le signal des fonds rapporte peu depuis 2023 : compter plutôt 30 à 40 %/an. `IBKR_FUTURES=non` revient aux ETF. Jamais essayé sur un vrai compte IBKR : paper d'abord.
 Tests hors ligne : `test_ibkr.py` (ETF), `test_futures.py` (contrats à terme).
+## Les stratégies marchent-elles encore ?
+
+`sante.py` donne un voyant par stratégie, affiché dans l'app (onglet Alertes) et résumé dans la notification du mois. Orange : un résultat qui n'arrive qu'une fois sur 20 quand tout va bien.
+Rouge : recul qu'une stratégie deux fois moins bonne que prévu ne dépasse qu'une fois sur 20 en 3 ans, ou perte sur 3 ans. Robot entier : orange à 17 % de recul, arrêt conseillé à 25 %. Rien ne s'arrête tout seul.
+Il rejoue aussi la zone de bruit et l'achat du soir sur les 21 dernières séances (depuis le 4 janv. 2027) et compare avec les vrais ordres. Tests hors ligne : `test_sante.py`.
 
 ## Robot : Trésor fin de mois (paper, actif depuis le 2 janv. 2027)
 

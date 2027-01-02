@@ -26,6 +26,7 @@ import bot_tresor as bt
 import bot_zone as bz
 import ibkr
 import regime
+import sante
 import suivi
 
 log = logging.getLogger("Suivi")
@@ -82,8 +83,8 @@ def resultats(tc, ordres, positions) -> tuple[dict, dict]:
     return out, lots
 
 
-def courbe(chemin: str, capital: float, seances: list, maintenant) -> dict:
-    """Ajoute le capital du moment à l'historique : {depart: [jour, capital], jours: {jour: capital}, intra: [[heure, capital]]}."""
+def courbe(chemin: str, capital: float, seances: list, maintenant, gains: dict | None = None) -> dict:
+    """Ajoute le capital du moment à l'historique : {depart: [jour, capital], jours: {jour: capital}, intra: [[heure, capital]], gains: {jour: {stratégie: gain total}}}."""
     try:
         with open(chemin) as f:
             h = json.load(f)
@@ -95,6 +96,7 @@ def courbe(chemin: str, capital: float, seances: list, maintenant) -> dict:
         if faites[-1] not in h["jours"]:
             h["intra"] = []
         h["jours"][faites[-1]] = round(capital, 2)
+        h.setdefault("gains", {})[faites[-1]] = gains or {}
         if faites[-1] == str(maintenant.date()) and maintenant.hour < 17:
             h["intra"].append([int(maintenant.timestamp()), round(capital, 2)])
     os.makedirs(os.path.dirname(chemin) or ".", exist_ok=True)
@@ -114,13 +116,14 @@ def etat(prochain=None) -> dict:
     ordres = tc.get_orders(GetOrdersRequest(status=QueryOrderStatus.ALL, limit=500))
     capital = compte.reel
     seances = [c.date for c in tc.get_calendar(GetCalendarRequest(start=jour - timedelta(days=12), end=jour))]
-    h = courbe(os.path.join(os.getenv("IBKR_JOURNAL", "etat"), f"courbe-{tc.compte}.json"), capital, seances, maintenant)
+    res, lots = resultats(tc, ordres, positions)
+    h = courbe(os.path.join(os.getenv("IBKR_JOURNAL", "etat"), f"courbe-{tc.compte}.json"), capital, seances, maintenant,
+               {k: round(sum(t["gain"] for t in r["trades"]) + r["ouvert"], 2) for k, r in res.items()})
     jours = [tuple(h["depart"])] + sorted(h["jours"].items())
     d = dc.get_stock_bars(StockBarsRequest(symbol_or_symbols="SPY", timeframe=TimeFrame.Day, start=datetime.fromisoformat(h["depart"][0]) - timedelta(days=8), adjustment=Adjustment.ALL, feed=DataFeed.IEX)).df
     spy = [(t.astimezone(bz.NY).strftime("%Y-%m-%d"), round(float(v), 2)) for (_, t), v in d["close"].items()]
     avant = [x for x in spy if x[0] <= h["depart"][0]][-1:]
     spy = [(h["depart"][0], x[1]) for x in avant] + [x for x in spy if x[0] > h["depart"][0]]
-    res, lots = resultats(tc, ordres, positions)
     cal = [c.date for c in tc.get_calendar(GetCalendarRequest(start=jour, end=jour + timedelta(days=40)))]
     fin_mois = next((x for x, y in zip(cal, cal[1:]) if x.month != y.month), None)
     q = suivi.essayer("QQQ", lambda: dc.get_stock_snapshot(StockSnapshotRequest(symbol_or_symbols=bz.SYMBOLE, feed=DataFeed.IEX))[bz.SYMBOLE].daily_bar, None)
@@ -150,6 +153,8 @@ def etat(prochain=None) -> dict:
                     "base": {**suivi.essayer("Tendance", lambda: suivi.tendance(clotures), {}), "fin_mois": str(fin_mois) if fin_mois else None}},
         "regime": {"bourse": suivi.essayer("Régime Bourse", lambda: regime.bourse(clotures, vix), None), "expo": round(sum(p["part"] * beta.get(p["s"], 1) for p in pos), 3)},
         "prochain": prochain, "alertes": [{"t": t, "txt": x} for t, x in reversed(ERREURS)],
+        "sante": suivi.essayer("Santé des stratégies", lambda: sante.bilan("ibkr", jours, {n: {j: g.get(n, 0.0) for j, g in h.get("gains", {}).items()} for n in NOMS}), None),
+        "controle": suivi.essayer("Comparaison avec la simulation", lambda: sante.controle(dc, res, bz.LEVIER, maintenant), None),
     }
 
 
