@@ -498,7 +498,7 @@ def compte(marche, donnees, client: int = 71) -> Compte:
     """Le même objet pendant toute la vie du programme ; deux programmes en même temps ont besoin de deux numéros de client."""
     global _compte
     if _compte is None:
-        _compte = Compte(marche, donnees, client)
+        _compte = Compte(marche, donnees, int(os.getenv("IBKR_CLIENT", client)))
     return _compte
 
 

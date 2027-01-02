@@ -8,5 +8,5 @@ sleep 5
 echo "--- ce qui n'est pas OK, et les contrats canadiens"
 docker compose exec -T robots python ibkr.py --verifier 2>&1 | grep -E "SXM|CGB|PROBL|ATTENT|Rien|point|ARR" | cut -c1-150
 echo "--- taille voulue des futures"
-docker compose exec -T robots python bot_taux.py --verifier 2>&1 | grep -v "cours absent" | tail -12 | cut -c1-150
+docker compose exec -T -e IBKR_CLIENT=74 robots python bot_taux.py --verifier 2>&1 | grep -v "cours absent" | tail -12 | cut -c1-150
 echo FINI
