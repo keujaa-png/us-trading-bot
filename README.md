@@ -1,5 +1,10 @@
 # us-trading-bot
 
+> **Depuis le 2 janv. 2027, seule la version IBKR tourne** (compte paper, sur un serveur) : branche `ibkr`, mode d'emploi dans `ibkr-serveur/LISEZMOI.md`.
+> L'ancien robot Alpaca est supprimé : plus de workflow « Robots paper » ni « Run US Trading Bot » (ils restent dans l'historique git, commit `46053bc`).
+> Alpaca ne sert plus qu'à fournir les prix : garde ce compte et ses clés.
+> L'app iPhone (`docs/`) ne montre plus que le compte IBKR, publié par le serveur. Les sections ci-dessous décrivent les stratégies telles qu'elles tournaient sur Alpaca.
+
 Portefeuille multi-ETF (SPY, QQQ, IWM, DIA) en retour à la moyenne RSI(2) avec filtre SMA200,
 cash inutilisé placé sur BIL. Backtest + robot d'exécution Alpaca (paper par défaut).
 

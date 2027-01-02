@@ -1,9 +1,5 @@
-"""Tests hors ligne des données de l'app et des notifications. `python test_app.py` (node nécessaire pour vérifier le chiffrement de l'app)"""
-import base64
-import json
+"""Tests hors ligne des données de suivi. `python test_app.py`"""
 import os
-import re
-import subprocess
 import types
 from datetime import date, datetime, timezone
 
@@ -45,26 +41,6 @@ if __name__ == "__main__":
     assert f(22) == [] and f(23) == [("XLP", "2026-12-23", 70.0)] and f(28) == f(23) + [("BIL", "2026-12-28", 3.0)]
     assert f(28, [{"symbol": "XLP", "date": "2026-12-23"}]) == [("BIL", "2026-12-28", 3.0)] and f(28, [{"symbol": "XLP", "date": "2026-09-23"}]) == f(28)
     assert suivi.avec_dividendes([("2026-12-22", 1000), ("2026-12-23", 990), ("2026-12-29", 995)], suivi.dividendes(D, N, [], date(2026, 12, 31))) == [("2026-12-22", 1000), ("2026-12-23", 1060.0), ("2026-12-29", 1068.0)]; print("ok dividendes")
-    # abonnement chiffré par le vrai code de l'app, ouvert par le vrai code du robot
-    app = open("docs/app.js").read(); f = re.search(r"const b64 = .*?;\n", app).group(0) + re.search(r"async function sceller.*?\n}\n", app, re.S).group(0)
-    abo = {"endpoint": "https://web.push.apple.com/abc", "keys": {"p256dh": "k", "auth": "a"}, "genres": ["bugs", "mois"]}
-    js = f"globalThis.crypto ??= require('crypto').webcrypto;{f};sceller({json.dumps(json.dumps(abo))}, {json.dumps(notif.cle_publique())}).then(x => console.log(x))"
-    scelle = subprocess.run(["node", "-e", js], capture_output=True, text=True, check=True).stdout.strip()
-    assert notif.ouvrir("Texte\n\n" + scelle) == abo; print("ok chiffrement de l'app lu par le robot")
-    for faux in ({**abo, "endpoint": "https://pirate.example/x"}, {**abo, "endpoint": "http://web.push.apple.com/x"}):
-        s = subprocess.run(["node", "-e", js.replace(json.dumps(json.dumps(abo)), json.dumps(json.dumps(faux)))], capture_output=True, text=True).stdout.strip()
-        try: notif.ouvrir(s); raise AssertionError("accepté")
-        except ValueError: pass
-    # demandes : seul le propriétaire du dépôt est accepté
-    faits, garde = [], []
-    rep = lambda j, code=200: types.SimpleNamespace(json=lambda: j, status_code=code, ok=code < 400, raise_for_status=lambda: None)
-    issues = [{"number": 1, "title": "Abonnement notifications ab", "user": {"login": "pirate"}, "body": scelle}, {"number": 2, "title": "Abonnement notifications cd", "user": {"login": "keujaa-png"}, "body": scelle},
-              {"number": 3, "title": "Autre", "user": {"login": "keujaa-png"}, "body": ""}, {"number": 4, "title": "Abonnement notifications ef", "user": {"login": "keujaa-png"}, "body": "n'importe quoi"}]
-    suivi._gh = lambda meth, ch, **k: rep(issues) if ch.startswith("issues?") else (faits.append((ch, k["state_reason"])), rep({}))[1] if meth == "PATCH" else rep({}, 404)
-    suivi.deposer = lambda nom, c, msg: garde.append((nom, c)); vrai = notif.envoyer; notif.envoyer = lambda *a, seulement=None, **k: len(seulement or [])
-    assert notif.demandes() == 1 and faits == [("issues/2", "completed"), ("issues/4", "not_planned")] and garde[0][0] == "abonnes.bin" and b"apple" not in garde[0][1]
-    abime = base64.b64encode(garde[0][1].decode("utf-16-be", "replace").encode()).decode()      # GitHub réencode parfois le fichier chiffré : seul le blob est exact
-    suivi._gh = lambda meth, ch, **k: rep({"sha": "abc", "content": abime} if ch.startswith("contents/") else {"content": base64.b64encode(garde[0][1]).decode()} if ch == "git/blobs/abc" else {}); assert notif.abonnes() == [abo]; print("ok abonnements : propriétaire seulement, gardés chiffrés")
     # perf du mois envoyée au soir du dernier jour seulement ; ordres neufs annoncés une fois
     envois = []; notif.envoyer = lambda g, t, c, *a, **k: envois.append((g, t, c)); os.environ["GH_TOKEN"] = "essai"
     base = {"mois": [{"m": "2026-12", "p": -0.0051, "spy": 0.004}], "compte": {"capital": 99490}, "jours": [["2026-12-02", 100000]], "ordres": [], "sante": {"robot": {"n": "v"}, "zone": {"n": "v"}}, "controle": None}; suivi.publier = lambda p: base
