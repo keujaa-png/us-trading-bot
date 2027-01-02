@@ -8,9 +8,10 @@ const S = {
   base: { n: "Dual Momentum", d: "Suit les secteurs les plus forts et la tendance du S&P 500 et du Nasdaq. Change en fin de mois, ou de semaine si la tendance tourne." },
   zone: { n: "Zone de bruit", d: "Parie sur la hausse (TQQQ) ou la baisse (SQQQ) du Nasdaq quand QQQ sort de son amplitude normale. Sort quand QQQ repasse son prix moyen du jour. Contrôle toutes les 30 min, tout est fermé avant la clôture.", ref: "Au test : 44 % de trades gagnants, les gains sont plus gros que les pertes." },
   soir: { n: "Achat du soir", d: "Achète le Nasdaq ×3 (TQQQ) à la clôture quand QQQ finit près de son plus bas du jour, et le revend à l'ouverture.", ref: "Au test : 57 % de nuits gagnantes, environ 45 nuits par an." },
-  protection: { n: "Protection krach", d: "Quand la peur à 1 mois dépasse la peur à 3 mois : 10 % du compte sur VIXY si le S&P 500 est sous sa moyenne 50 jours, 20 % s'il est aussi sous sa moyenne 200 jours.", ref: "Au test : 3 alertes sur 10 gagnantes. C'est une assurance." }
+  protection: { n: "Protection krach", d: "Quand la peur à 1 mois dépasse la peur à 3 mois : 10 % du compte sur VIXY si le S&P 500 est sous sa moyenne 50 jours, 20 % s'il est aussi sous sa moyenne 200 jours.", ref: "Au test : 3 alertes sur 10 gagnantes. C'est une assurance." },
+  tresor: { n: "Trésor fin de mois", d: "Achète les obligations longues du Trésor américain (TMF, levier ×3) pour les 5 dernières séances du mois, puis revend tout.", ref: "Au test : 58 % de mois gagnants." }
 };
-const NOM = { TQQQ: "Nasdaq ×3", SQQQ: "Nasdaq ×3 à la baisse", XLK: "Technologie", XLF: "Finance", XLV: "Santé", XLE: "Énergie", XLI: "Industrie", XLP: "Conso de base", XLU: "Services publics", XLY: "Conso plaisir", XLB: "Matériaux", GLD: "Or", IEF: "Obligations", BIL: "Bons du Trésor", SSO: "S&P 500 x2", QLD: "Nasdaq x2", QQQ: "Nasdaq 100", VIXY: "Peur (VIX)" };
+const NOM = { TQQQ: "Nasdaq ×3", SQQQ: "Nasdaq ×3 à la baisse", XLK: "Technologie", XLF: "Finance", XLV: "Santé", XLE: "Énergie", XLI: "Industrie", XLP: "Conso de base", XLU: "Services publics", XLY: "Conso plaisir", XLB: "Matériaux", GLD: "Or", IEF: "Obligations", BIL: "Bons du Trésor", SSO: "S&P 500 x2", QLD: "Nasdaq x2", QQQ: "Nasdaq 100", VIXY: "Peur (VIX)", TMF: "Trésor long ×3" };
 let E = store.get("etat", null), alertes = store.get("alertes", []), robot = null, err = "", occupe = false, plage = store.get("plage", "Tout"), filtre = "tout", ch = null;
 
 // ---------- mise en forme
@@ -28,7 +29,7 @@ const serie = () => E.jours;   // capital de fin de journée ; le dernier point 
 function pertes() { let h = 0, pire = 0, now = 0; for (const [, v] of serie()) { h = Math.max(h, v); now = v / h - 1; pire = Math.min(pire, now) } return { pire, now } }
 function parStrat() {
   const o = {}; let autres = 0;
-  for (const k of ["zone", "soir", "protection"]) { const r = E.resultats[k], t = r.trades, g = t.reduce((a, x) => a + x.gain, 0) + r.ouvert; autres += g; o[k] = { gain: g, n: t.length, ok: t.filter(x => x.gain > 0).length, t, ouvert: r.ouvert } }
+  for (const k of ["zone", "soir", "protection", "tresor"]) { const r = E.resultats[k] || { trades: [], ouvert: 0 }, t = r.trades, g = t.reduce((a, x) => a + x.gain, 0) + r.ouvert; autres += g; o[k] = { gain: g, n: t.length, ok: t.filter(x => x.gain > 0).length, t, ouvert: r.ouvert } }
   o.base = { gain: E.compte.capital - depart() - autres, t: [] }; return o;
 }
 const NQ = ["QQQ", "TQQQ", "SQQQ"];
@@ -36,6 +37,7 @@ function etatStrat(k) {   // [texte, classe de la pastille]
   const p = E.positions, s = E.signaux, q = p.find(x => NQ.includes(x.s));
   if (k === "base") { const n = p.filter(x => x.qui === "base" && x.s !== "BIL" && x.s !== "IEF").reduce((a, x) => a + x.part, 0); return [n > .01 ? `Investi à ${nf(n * 100, 0)} %` : "À l'abri", n > .01 ? "on" : ""] }
   if (k === "protection") return p.some(x => x.s === "VIXY") ? ["Déclenchée", "w"] : ["En veille", ""];
+  if (k === "tresor") return p.some(x => x.s === "TMF") ? ["En position", "on"] : ["En attente", ""];
   if (q) { const soir = !E.ouvert || E.ordres.find(o => NQ.includes(o.s) && o.etat === "filled")?.qui === "soir"; if (soir === (k === "soir")) return [(q.q > 0) !== (q.s === "SQQQ") ? "À la hausse" : "À la baisse", "on"] }
   return ["En attente", ""];
 }
@@ -90,9 +92,10 @@ function vStrategies() {
     base: () => { const b = s.base || {}; return (b.tendance || []).map(x => kv(x.s === "SPY" ? "S&amp;P 500, tendance de fond" : "Nasdaq 100, tendance de fond", `${pc(x.ecart, 1)}`, cl(x.ecart))).join("") + ((b.classement || []).length ? `<div class="kv"><span>Secteurs les plus forts</span><b>${b.classement.slice(0, 3).map(x => esc(NOM[x.s] || x.s)).join(", ")}</b></div>` : "") + (b.filtres ? kv("Crédit risqué (HYG)", b.filtres.credit ? "En hausse" : "En baisse, levier réduit", b.filtres.credit ? "up" : "dn") + kv("Pays émergents (VWO)", b.filtres.emergents ? "En hausse" : "En baisse, levier réduit", b.filtres.emergents ? "up" : "dn") : "") + (b.fin_mois ? kv("Prochaine révision", jourC(b.fin_mois)) : "") },
     zone: () => { const z = s.zone; if (!z) return kv("Dernier contrôle", "pas encore"); const m = (z.haut - z.bas) * .35 || 1; return jauge(z.bas - m, z.haut + m, [z.prix, nf(z.prix, 2)], [[z.bas, z.haut, "#3a545d"]], [[z.bas, nf(z.bas, 0)], [z.haut, nf(z.haut, 0)]]) + `<p class="s mut">QQQ au contrôle de ${heure(z.t)}. Pari sur la hausse au-dessus de la zone grise, sur la baisse en dessous.</p>${z.expo ? kv("Taille visée", nf(z.expo, 2) + "x le capital") : ""}` },
     soir: () => { const x = s.soir; return x ? jauge(0, 1, [x.place, nf(x.place * 100, 0) + " %"], [[0, x.seuil, "color-mix(in srgb,var(--c-soir) 65%,transparent)"]], [[0, "plus bas"], [1, "plus haut"]]) + `<p class="s mut">Place de QQQ dans sa journée. Achat s'il finit dans la partie violette (moins de ${nf(x.seuil * 100, 0)} %).</p>` : "" },
-    protection: () => s.vix ? kv("VIX", nf(s.vix.vix, 1)) + kv("VIX 3 mois", nf(s.vix.vix3m, 1)) + kv("Alerte", s.vix.vix <= s.vix.vix3m ? "Non" : s.vix.part === 0 ? "Sans achat, S&amp;P 500 solide" : s.vix.part ? "Oui, " + nf(s.vix.part * 100, 0) + " %" : "Oui", s.vix.vix > s.vix.vix3m && s.vix.part !== 0 ? "warn" : "") : ""
+    protection: () => s.vix ? kv("VIX", nf(s.vix.vix, 1)) + kv("VIX 3 mois", nf(s.vix.vix3m, 1)) + kv("Alerte", s.vix.vix <= s.vix.vix3m ? "Non" : s.vix.part === 0 ? "Sans achat, S&amp;P 500 solide" : s.vix.part ? "Oui, " + nf(s.vix.part * 100, 0) + " %" : "Oui", s.vix.vix > s.vix.vix3m && s.vix.part !== 0 ? "warn" : "") : "",
+    tresor: () => s.tresor ? (s.tresor.achat ? kv("Prochain achat", jourC(s.tresor.achat)) : "") + (s.tresor.vente ? kv("Prochaine vente", jourC(s.tresor.vente)) : "") : ""
   };
-  return `<h1>Les 4 stratégies</h1>` + Object.keys(S).map(k => { const [t, c] = etatStrat(k), r = st[k]; return `<section class="card" id="s-${k}"><div class="hd"><h3><i class="key" style="background:var(--c-${k})"></i>${S[k].n}</h3><span class="pill ${c}">${t}</span></div>
+  return `<h1>Les 5 stratégies</h1>` + Object.keys(S).map(k => { const [t, c] = etatStrat(k), r = st[k]; return `<section class="card" id="s-${k}"><div class="hd"><h3><i class="key" style="background:var(--c-${k})"></i>${S[k].n}</h3><span class="pill ${c}">${t}</span></div>
     <p class="mut s">${S[k].d}</p>${kv("Gain", `${ga(r.gain)} (${pc(r.gain / d0)})`, cl(Math.round(r.gain)))}${k === "base" ? "" : kv("Trades gagnants", r.n ? `${r.ok} sur ${r.n}` : "aucun trade fini")}${courbeTrades(r.t, k)}${detail[k]()}${S[k].ref ? `<p class="s mut">${S[k].ref}</p>` : ""}</section>` }).join("");
 }
 function vOrdres() {
@@ -102,7 +105,7 @@ function vOrdres() {
   return `<h1>Ordres</h1><div class="chips" role="group" aria-label="Stratégie"><button data-f="tout" aria-pressed="${filtre === "tout"}">Tous</button>${Object.keys(S).map(k => `<button data-f="${k}" aria-pressed="${filtre === k}">${S[k].n}</button>`).join("")}</div>${h || `<p class="empty">Aucun ordre pour cette stratégie.</p>`}<p class="s mut">Heures de ton téléphone.</p>`;
 }
 function vAlertes() {
-  const [n, t] = sante(), pr = E?.prochain, noms = { zone: "contrôle de la zone de bruit", "zone-fin": "fermeture de la zone de bruit", base: "Dual Momentum", "soir-vente": "revente de l'achat du soir", "soir-achat": "achat du soir", "protection-lecture": "lecture du VIX", protection: "protection krach" };
+  const [n, t] = sante(), pr = E?.prochain, noms = { zone: "contrôle de la zone de bruit", "zone-fin": "fermeture de la zone de bruit", base: "Dual Momentum", "soir-vente": "revente de l'achat du soir", "soir-achat": "achat du soir", "protection-lecture": "lecture du VIX", protection: "protection krach", tresor: "Trésor fin de mois" };
   const a = x => `<a class="row" href="${esc(x.url)}" target="_blank" rel="noopener"><span><b>${jourL(x.t).replace(/^./, c => c.toUpperCase())}</b><span class="s">${esc(x.txt)}</span></span><span class="${x.open ? "dn" : "mut"}">${x.open ? "En cours" : "Réglé"}</span></a>`;
   return `<h1>État des robots</h1><p class="rg ${n === "e" ? "baisse" : n ? "mitigé" : "hausse"}" style="font-size:26px">${esc(t)}</p>
   ${E ? kv("Dernières données", `${jourC(E.maj.slice(0, 10))}, ${heure(E.maj)}`) : ""}${kv("Robot sur GitHub", robot === null ? "–" : robot ? "En marche" : "À l'arrêt", robot === false ? "warn" : "")}${pr ? kv("Prochain rendez-vous", `${jourC(pr.t.slice(0, 10))}, ${heure(pr.t)}`) + `<p class="s mut" style="text-align:right;margin-top:-4px">${esc(noms[pr.nom] || pr.nom)}</p>` : ""}
@@ -153,7 +156,7 @@ async function charger() {
   try {
     if (Date.now() - store.get("alT", 0) > 24e4 || robot === null) {   // GitHub limite les lectures : une fois toutes les 4 minutes
       const [i, w] = await Promise.all([fetch(`${API}/issues?state=all&per_page=30&creator=github-actions%5Bbot%5D`), fetch(`${API}/actions/workflows/robots.yml/runs?per_page=5&status=in_progress`)]);
-      if (i.ok) { alertes = (await i.json()).filter(x => x.user?.login === "github-actions[bot]" && x.title.startsWith("Alerte robots")).slice(0, 15).map(x => ({ t: x.created_at, open: x.state === "open", url: x.html_url, txt: (x.body || "").split("\n")[0].replace(/^- /, "").replace(/^\d\d\/\d\d \d\d:\d\d NY, (Lanceur|ZoneBot|SoirBot|Protection|BaseBot) : /, "").slice(0, 220) })); store.set("alertes", alertes) }
+      if (i.ok) { alertes = (await i.json()).filter(x => x.user?.login === "github-actions[bot]" && x.title.startsWith("Alerte robots")).slice(0, 15).map(x => ({ t: x.created_at, open: x.state === "open", url: x.html_url, txt: (x.body || "").split("\n")[0].replace(/^- /, "").replace(/^\d\d\/\d\d \d\d:\d\d NY, (Lanceur|ZoneBot|SoirBot|Protection|Tresor|BaseBot) : /, "").slice(0, 220) })); store.set("alertes", alertes) }
       if (w.ok) { robot = (await w.json()).total_count > 0; store.set("alT", Date.now()) }
     }
   } catch {}

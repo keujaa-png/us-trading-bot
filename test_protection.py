@@ -59,6 +59,7 @@ def installer(d, vix, baisse=lambda j: False):
 
 
 if __name__ == "__main__":
+    lanceur.TRESOR_ACTIF = False      # testé à part : test_tresor.py
     logging.disable(logging.CRITICAL)
     assert lanceur.PROTECTION_ACTIVE and (bp.PART, bp.PART_FORTE) == (0.10, 0.20)
     d = tz.barres_simulees(40, seed=8); ref = tz.reference(d); jours = sorted({k[0] for k in ref}); s = ts.signaux(d); a, b = jours[4], jours[9]

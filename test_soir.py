@@ -70,6 +70,7 @@ def signaux(d, fin=390):
 
 
 if __name__ == "__main__":
+    lanceur.TRESOR_ACTIF = False      # testé à part : test_tresor.py
     logging.disable(logging.CRITICAL)
     assert lanceur.SOIR_ACTIF and bot_soir.EXPO == 1.0
     lanceur.PROTECTION_ACTIVE = False      # tests à part : test_protection.py

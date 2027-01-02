@@ -46,6 +46,7 @@ def lancer(maxi=300, reprise=""):
 
 
 if __name__ == "__main__":
+    lanceur.TRESOR_ACTIF = False      # testé à part : test_tresor.py
     for h in logging.getLogger().handlers: h.setLevel(100)          # rien à l'écran, mais les alertes sont bien captées
     d = tz.barres_simulees(40, seed=8); s = ts.signaux(d); jours = sorted({k[0] for k in tz.reference(d)})
     # deux semaines d'enchaînement, week-ends compris : aucune séance ratée, aucune exécution courte, aucune alerte
