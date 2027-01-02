@@ -9,7 +9,7 @@ const S = {
   zone: { n: "Zone de bruit", d: "Parie sur la hausse ou la baisse du Nasdaq avec des contrats à terme (MNQ) quand QQQ sort de son amplitude normale. Contrôle toutes les 30 min, tout est fermé avant la clôture.", ref: "Au test : 44 % de trades gagnants, les gains sont plus gros que les pertes." },
   soir: { n: "Achat du soir", d: "Achète le Nasdaq (contrats MNQ) à la clôture quand QQQ finit près de son plus bas du jour, et le revend à l'ouverture.", ref: "Au test : 57 % de nuits gagnantes, environ 45 nuits par an." },
   protection: { n: "Protection krach", d: "Quand la peur à 1 mois dépasse la peur à 3 mois : 10 % du compte sur VIXY si le S&P 500 est sous sa moyenne 50 jours, 20 % s'il est aussi sous sa moyenne 200 jours.", ref: "Au test : 3 alertes sur 10 gagnantes. C'est une assurance." },
-  deux_ans: { n: "Trésor 2 ans", d: "Suit la tendance des obligations américaines à 2 ans, 3 fois le capital. Achète si elles battent le cash sur 9 et 12 mois, vend si elles font moins bien. Décide une fois par mois." },
+  deux_ans: { n: "Trésor 2 ans", d: "Suit la tendance des obligations américaines à 2 ans, 3 fois le capital, moins quand les taux s'agitent. Achète si elles battent le cash sur 9 et 12 mois, vend si elles font moins bien. Décide une fois par mois." },
   mois: { n: "Fin de mois", d: "Achète les obligations longues des États-Unis, du Canada et de l'Australie les 5 dernières séances du mois, puis les vend à découvert les 5 premières séances du mois suivant." },
   fonds: { n: "Fonds de pension", d: "Devance les gros fonds qui remettent leur portefeuille à 60 % d'actions et 40 % d'obligations : S&P 500 contre Trésor à 10 ans. Recalculé chaque soir." }
 };
