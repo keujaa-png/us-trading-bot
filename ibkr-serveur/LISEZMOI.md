@@ -24,6 +24,12 @@ sudo bash robots/ibkr-serveur/installer.sh
 
 Le script demande les identifiants paper (ils restent sur le serveur), vérifie le compte et chaque titre, puis démarre les robots.
 
+## Levier
+
+`IBKR_LEVIER=1.25` dans `.env` (réglage du paper depuis le 2 janv. 2027) : chaque taille est calculée sur la valeur du compte multipliée par 1,25.
+Simulation 2011-2026 : +64 %/an et perte max 16,5 %, contre +50 % et 13,1 % sans levier, si la marge suffit toujours. Quand elle manque, IBKR refuse ou réduit l'ordre : le gain réel sera plus bas.
+Après un changement : `sudo docker compose up -d robots`.
+
 ## Passer en argent réel
 
 ```bash

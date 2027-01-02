@@ -181,7 +181,7 @@ if __name__ == "__main__":
     import alpaca.data.historical, alpaca.trading.client
     dits = []; vrai = ibkr.log.log; ibkr.log.log = lambda n, x: dits.append((n, x))
     for cas, bloquants, mots in ((lambda i: None, 0, ()), (lambda i: setattr(i, "dollars", 9000.0), 0, ("Sous 25 000 $",)), (lambda i: i.interdits.update(TQQQ="No trading permission", VIXY="No trading permission"), 2, ("TQQQ : No trading", "VIXY : No trading"))):
-        c, ib = installer(d); H.t = midi; cas(ib); dits.clear(); assert ibkr.verifier() == bloquants and all(any(m in x for _, x in dits) for m in mots) and not ib.envoyes and len(dits) == 4 + len({*bs.HOLDABLE, "TQQQ", "SQQQ", "VIXY"})
+        c, ib = installer(d); H.t = midi; cas(ib); dits.clear(); assert ibkr.verifier() == bloquants and all(any(m in x for _, x in dits) for m in mots) and not ib.envoyes and len(dits) == 5 + len({*bs.HOLDABLE, "TQQQ", "SQQQ", "VIXY"})
     MARGES["TQQQ"] = 1.0; c, ib = installer(d); H.t = midi; assert ibkr.verifier() == 1; MARGES["TQQQ"] = .75; ibkr.log.log = vrai; print("ok vérification avant démarrage")
 
     # ordres : doublon, montant, vente limitée à la position, trop petit, trop gros, marge, interdit
@@ -232,6 +232,13 @@ if __name__ == "__main__":
     H.t = f + timedelta(days=1, minutes=3); bot_base.fetch_closes = lambda dc: clotures(-1); bot_base.run(); assert abs(ib.pos["SSO"] * ib.px("SSO") / ib.capital() - .10) < .003; print("ok filtre crédit : moitié du levier vendue")
     ib.interdits["QLD"] = "No trading permission"; avant = len(ib.envoyes)
     k = jours[jours.index(j) + 2]; bot_base.fetch_closes = lambda dc: clotures(1); H.t = datetime(k.year, k.month, k.day, 15, 51, tzinfo=NY); vus = []; vrai = bot_base.log.error; bot_base.log.error = vus.append; bot_base.run(); bot_base.log.error = vrai; assert any("No trading permission" in x for x in vus) and len(ib.envoyes) > avant and ib.pos["SSO"] * ib.px("SSO") / ib.capital() > .19; print("ok un titre refusé n'arrête pas les autres")
+
+    # levier x1,25 : toutes les tailles suivent, la vraie valeur du compte et la marge disponible ne changent pas
+    os.environ["IBKR_LEVIER"] = "1,25"; c, ib = installer(d); H.t = f; x = c.get_account(); assert float(x.equity) == 125_000 and x.reel == 100_000 and float(x.buying_power) == 200_000
+    bot_base.fetch_closes = lambda dc: clotures(1); bot_base.run(); part = {k: q * ib.px(k) / ib.capital() for k, q in ib.pos.items()}; assert all(-.003 <= 1.25 * cible[k] - part[k] <= ib.px(k) / ib.capital() + .003 for k in cible) and 1.2 < sum(part.values()) <= 1.25, part
+    vus = []; vrai = lanceur.log.error; lanceur.log.error = vus.append; lanceur.controle_final(j); lanceur.log.error = vrai; assert not vus, vus
+    for faux in ("2", "0", "abc"): os.environ["IBKR_LEVIER"] = faux; assert refuse(c.get_account, "IBKR_LEVIER") == "Refus"
+    del os.environ["IBKR_LEVIER"]; assert float(c.get_account().equity) == ib.capital(); print(f"ok levier x1,25 : {sum(part.values()):.0%} du compte investi, valeurs absurdes refusées")
 
     # serveur : signe de vie seulement si IBKR répond ; alerte par mail à chaque erreur ; jamais de clé GitHub
     vus = []; serveur.prevenir = lambda fin, texte="": vus.append(fin); c, ib = installer(d); H.t = midi; assert serveur.signe_de_vie() and vus == [""]

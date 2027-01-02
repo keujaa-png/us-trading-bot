@@ -32,6 +32,7 @@ services:
       IBKR_COMPTE: ${IBKR_COMPTE:-}
       IBKR_COMPTE_REEL: ${IBKR_COMPTE_REEL:-}
       IBKR_FUTURES: ${IBKR_FUTURES:-oui}
+      IBKR_LEVIER: ${IBKR_LEVIER:-1}         # 1.25 : toutes les tailles sont multipliées par 1,25
       IBKR_SANS: ${IBKR_SANS:-}              # contrats à ne jamais utiliser, par exemple CGB,XT
       ALPACA_API_KEY: ${ALPACA_API_KEY}
       ALPACA_SECRET_KEY: ${ALPACA_SECRET_KEY}

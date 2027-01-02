@@ -39,6 +39,21 @@ FUTURES = {"MNQ": ("CME", 2, "QQQ", 41.5, 2.1, 7), "ZT": ("CBOT", 2000, "SHY", 1
            "MES": ("CME", 5, "SPY", 10.11, 1.7, 7), "ZN": ("CBOT", 1000, "IEF", 1.17, 2.1, 7), "CGB": ("CDE", 1000, "IEF", 1.288, 0.9, 12), "XT": ("SNFE", 1000, "IEF", 1.062, 0.7, 8)}
 DEVISES = {"CGB": ("CAD", "FXC", 0.010234), "XT": ("AUD", "FXA", 0.010089)}      # devise, ETF qui la suit, valeur d'une unité de la devise pour 1 $ d'ETF
 TROISIEME_VENDREDI = ("MNQ", "MES")
+LEVIER_MAX = 1.5
+
+
+def levier() -> float:
+    """IBKR_LEVIER : tous les robots se règlent sur la valeur du compte multipliée par ce nombre. 1 par défaut."""
+    texte = os.getenv("IBKR_LEVIER", "").strip().replace(",", ".") or "1"
+    try:
+        x = float(texte)
+    except ValueError:
+        x = 0.0
+    if not 0.25 <= x <= LEVIER_MAX:
+        raise Refus(f"IBKR_LEVIER={texte} : il faut un nombre entre 0.25 et {LEVIER_MAX}.")
+    return x
+
+
 FINIS = {OrderStatus.FILLED, OrderStatus.CANCELED, OrderStatus.REJECTED, OrderStatus.EXPIRED}
 ETATS = {"Filled": OrderStatus.FILLED, "Cancelled": OrderStatus.CANCELED, "ApiCancelled": OrderStatus.CANCELED, "Inactive": OrderStatus.REJECTED}
 log = logging.getLogger("IBKR")
@@ -216,12 +231,13 @@ class Compte:
         return v, base, taux
 
     def get_account(self):
-        """Montants en dollars. `buying_power` suit la convention d'Alpaca : deux fois la marge disponible."""
+        """Montants en dollars. `equity` est la valeur du compte multipliée par le levier choisi : c'est la base de calcul de toutes les tailles.
+        `reel` est la vraie valeur. `buying_power` suit la convention d'Alpaca : deux fois la marge réellement disponible."""
         v, base, taux = self._valeurs()
         x = lambda nom, defaut=0.0: nombre(v.get((nom, base)), defaut * taux) / taux
         libre, nuit = max(x("AvailableFunds"), 0.0), x("SMA") or float("inf")      # SMA : limite de la nuit ; 0 quand elle ne s'applique pas à ce type de compte
         capital = x("NetLiquidation")
-        return SimpleNamespace(equity=str(capital), cash=str(x("TotalCashValue")), last_equity=str(x("PreviousDayEquityWithLoanValue", capital)), buying_power=str(2 * libre),
+        return SimpleNamespace(equity=str(capital * levier()), reel=capital, cash=str(x("TotalCashValue")), last_equity=str(x("PreviousDayEquityWithLoanValue", capital)), buying_power=str(2 * libre),
                                regt_buying_power=str(2 * max(min(libre, nuit), 0.0)), initial_margin=str(x("InitMarginReq")), maintenance_margin=str(x("MaintMarginReq")),
                                multiplier="2", base=base, taux=taux, dollars=nombre(v.get(("CashBalance", "USD"))), allers_retours=v.get(("DayTradesRemaining", ""), v.get(("DayTradesRemaining", base), "?")))
 
@@ -479,7 +495,7 @@ def verifier() -> int:
     cles = os.environ["ALPACA_API_KEY"], os.environ["ALPACA_SECRET_KEY"]
     c = compte(TradingClient(*cles, paper=True), StockHistoricalDataClient(*cles), client=73)
     a, pb = c.get_account(), 0
-    capital = float(a.equity)
+    capital, k = a.reel, levier()
 
     def dire(ok, texte, bloque=True):
         nonlocal pb
@@ -487,6 +503,7 @@ def verifier() -> int:
         log.log(logging.INFO if ok else logging.ERROR if bloque else logging.WARNING, ("OK         " if ok else "PROBLÈME   " if bloque else "ATTENTION  ") + texte)
     dire(True, f"Compte {c.compte} ({'paper' if est_paper(c.compte) else 'ARGENT RÉEL'}) : {capital:,.0f} $, tenu en {a.base}")
     dire(capital >= 25_000, f"Capital : {capital:,.0f} $" + ("" if capital >= 25_000 else ". Sous 25 000 $, la répartition en actions entières est imprécise et les allers-retours du jour peuvent être limités"), bloque=False)
+    dire(True, f"Levier : x{k:g}. Chaque taille est calculée sur {capital * k:,.0f} $" if k != 1 else "Levier : aucun (x1)")
     investi = sum(float(p.market_value) for p in c.get_all_positions())
     convertis = investi > 0 or a.dollars >= 0.9 * capital
     dire(convertis, f"Dollars disponibles : {a.dollars:,.0f} $" + ("" if convertis else ". Convertis l'argent du compte en dollars, sinon IBKR t'en prêtera, avec des intérêts"), bloque=False)

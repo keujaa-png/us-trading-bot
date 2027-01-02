@@ -197,4 +197,7 @@ if __name__ == "__main__":
     c, ib = installer(d); H.t = fermer(k); ib.fermes = {"CGB"}; lanceur.ALERTES.lignes.clear(); bx.agir(); assert not lu("CGB") and [t.orderStatus.status for t in ib.envoyes if t.contract.symbol == "CGB"] == ["Cancelled"] and len(lanceur.ALERTES.lignes) == 1 and "retiré" in lanceur.ALERTES.lignes[0], lanceur.ALERTES.lignes
     ib.fermes = set(); H.t = fermer(jours[jours.index(k) + 1]); bx.agir(); assert lu("CGB") == 8; print("ok marché canadien fermé : ordre retiré, repassé le lendemain")
     bx.SANS.add("CGB"); c, ib = installer(d); H.t = fermer(k); bx.agir(); assert not lu("CGB") and lu("UB") == 3; bx.SANS.clear(); print("ok contrat coupé par IBKR_SANS")
+    # levier x1,25 : mêmes contrats, 1,25 fois plus gros, et aucune alerte après la clôture
+    os.environ["IBKR_LEVIER"] = "1.25"; c, ib = installer(d); H.t = fermer(k); bx.agir(); assert abs(lu("ZT")) in (18, 19) and lu("UB") in (3, 4) and lu("CGB") == 10, ib.fut
+    part = {p.symbol: float(p.market_value) / float(c.get_account().equity) for p in c.get_all_positions()}; assert not bx.anomalies(c, k, part); n, px = bz.taille(c, c.donnees, "MNQ+", 2.0); assert abs(n * px - 2.5e6) <= px + 1e-6 or n * px < 2.5e6; print(f"ok levier x1,25 : {dict((a, q) for (a, _), (q, _) in ib.fut.items())}, zone jusqu'à {n * px / ib.capital():.2f}x le compte"); del os.environ["IBKR_LEVIER"]
     ti.shutil.rmtree(ti.DOSSIER, ignore_errors=True)
